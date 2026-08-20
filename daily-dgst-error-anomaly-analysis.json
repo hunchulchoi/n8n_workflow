@@ -1,0 +1,313 @@
+{
+  "id": "dgst-daily-morning-briefing",
+  "name": "DGST Daily Morning Health & Anomaly Analysis (08:00 KST)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-daily-0800",
+      "name": "Start daily analysis at 08:00 KST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300],
+      "notes": "워크플로 타임존을 Asia/Seoul로 설정하여 매일 한국 시간 아침 08시에 실행됩니다."
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dgst-daily-morning-briefing",
+        "responseMode": "onReceived",
+        "options": {
+          "responseData": "{\"status\":\"ok\",\"message\":\"Morning briefing triggered\"}"
+        }
+      },
+      "id": "webhook-daily-briefing",
+      "name": "On-demand Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 480],
+      "webhookId": "dgst-daily-morning-briefing"
+    },
+    {
+      "parameters": {},
+      "id": "manual-daily-briefing",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 120]
+    },
+    {
+      "parameters": {
+        "fileSelector": "/files/daily_system_status.json",
+        "options": {}
+      },
+      "id": "read-health-status",
+      "name": "Read System Health Status",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "notes": "호스트에서 수집된 백업, OS 업데이트/재부팅, Falco/Fail2ban 보안, npm audit, Docker, 리소스 과점유 프로세스 JSON을 읽습니다."
+    },
+    {
+      "parameters": {
+        "url": "http://100.74.208.69:3100/loki/api/v1/query_range",
+        "method": "GET",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={job=~\"..*\"} |~ \"(?i)(error|fatal|panic|exception|5[0-9]{2}|failed)\""
+            },
+            {
+              "name": "start",
+              "value": "={{ $now.minus({ hours: 24 }).toMillis() * 1000000 }}"
+            },
+            {
+              "name": "end",
+              "value": "={{ $now.toMillis() * 1000000 }}"
+            },
+            {
+              "name": "limit",
+              "value": "1000"
+            },
+            {
+              "name": "direction",
+              "value": "BACKWARD"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "fetch-loki-24h",
+      "name": "Fetch previous 24h error logs from Loki (All Services)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. 바이너리 파일에서 일일 시스템 상태 데이터 파싱\nlet healthStatus = {};\ntry {\n  const fileItem = $('Read System Health Status').first();\n  if (fileItem && fileItem.binary && fileItem.binary.data) {\n    const buf = Buffer.from(fileItem.binary.data.data, 'base64');\n    healthStatus = JSON.parse(buf.toString('utf-8'));\n  }\n} catch (e) {\n  healthStatus = { parseError: e.message };\n}\n\n// 2. 전체 Loki 서비스/인프라 에러 로그 파싱 및 패턴 집계\nconst lokiItem = $input.first()?.json || {};\nconst streams = lokiItem.data?.result ?? [];\nconst sampleLines = [];\nconst fingerprints = new Map();\nlet fatalCount = 0;\nlet serverErrorCount = 0;\n\nfor (const stream of streams) {\n  const job = stream.stream?.job || stream.stream?.service || 'unknown';\n  for (const [timestamp, raw] of stream.values ?? []) {\n    let record = raw;\n    try { record = JSON.parse(raw); } catch {}\n    const text = typeof record === 'string' ? record : (record.message ?? raw);\n    const level = typeof record === 'object' ? String(record.level ?? '') : '';\n    const status = typeof record === 'object' ? Number(record.status ?? record.statusCode ?? 0) : 0;\n    const normalized = `[${job}] ` + String(text)\n      .replace(/\\b[0-9a-f]{8,}\\b/gi, '<id>')\n      .replace(/\\b\\d+\\b/g, '<n>')\n      .slice(0, 300);\n    fingerprints.set(normalized, (fingerprints.get(normalized) ?? 0) + 1);\n    if (/(fatal|panic)/i.test(`${level} ${text}`)) fatalCount++;\n    if (status >= 500 && status < 600) serverErrorCount++;\n    if (sampleLines.length < 35) sampleLines.push({ timestamp, job, level, status, text: String(text).slice(0, 1000) });\n  }\n}\n\nconst topPatterns = [...fingerprints.entries()]\n  .sort((a, b) => b[1] - a[1])\n  .slice(0, 12)\n  .map(([pattern, count]) => ({ pattern, count }));\n\nconst totalErrorLogs = [...fingerprints.values()].reduce((sum, count) => sum + count, 0);\n\n// 3. Hermes AI 프롬프트 구성 (SRE & Security agy 에이전트 관점)\nconst systemPrompt = `당신은 DGST 및 전체 인프라를 전담하는 시니어 SRE & 보안 AI 에이전트 'Hermes (agy)'입니다.\n매일 아침 08:00 KST에 인프라 시스템 상태, 보안 경보(Falco, Fail2ban), 백업, OS 갱신/재기동, DGST npm audit, 고부하 프로세스, 24h 에러 로그를 종합 브리핑합니다.\n\n보고서는 개발팀/운영자가 아침에 출근하여 바로 확인할 수 있도록 명확하고 전문적으로 작성하십시오.\nHTML 태그를 사용하지 말고 표준 마크다운 형식으로 작성하십시오.\n\n작성 가이드라인:\n1. 📊 종합 시스템 & 보안 상태 판정 (🟢 정상 / 🟡 주의 / 🔴 경보)\n2. 🛡️ 보안 현황 (Falco 런타임 보안 경고 분석 + Fail2ban 24h 공격 차단 건수/주요 국가/Jail 분석)\n3. 🖥️ OS 시스템 & 커널 에러 로그 점검 (journald, dmesg, 실패한 systemd 서비스)\n4. 💾 백업 상태 점검 (PostgreSQL, MinIO 백업 성공 여부 및 최신 생성 상태)\n5. 🔄 서버 OS 업데이트 & 재기동 상태 (최근 apt 패키지 업데이트, 재부팅 필요 여부, Uptime)\n6. 📦 DGST npm audit (취약점 수치 및 업데이트 권고 패키지 요약)\n7. 🐳 Docker 컨테이너 및 인프라 서비스 현황 (전체/실행/비정상 컨테이너 현황)\n8. ⚡ 리소스 과점유 프로세스 & agy 활용 권고 (CPU/메모리 상위 프로세스 원인 진단 및 agy를 통한 튜닝 가이드)\n9. 🚨 직전 24시간 전체 서비스/인프라 에러 로그 요약 (FATAL, 5xx, 주요 에러 패턴)\n10. 💡 오늘의 SRE & 보안 권고 조치 사항 (구체적인 실행 명령어 포함)`;\n\nconst userPayload = {\n  healthStatus,\n  errorLogsSummary: {\n    window: { start: $now.minus({ hours: 24 }).toISO(), end: $now.toISO() },\n    totalErrorLogs,\n    fatalCount,\n    serverErrorCount,\n    topPatterns,\n    sampleLogs: sampleLines.slice(0, 15)\n  }\n};\n\nreturn [{\n  json: {\n    healthStatus,\n    totalErrorLogs,\n    fatalCount,\n    serverErrorCount,\n    hermesRequest: {\n      model: 'toss-trader-analysis',\n      temperature: 0.2,\n      max_tokens: 2500,\n      messages: [\n        { role: 'system', content: systemPrompt },\n        { role: 'user', content: JSON.stringify(userPayload, null, 2) }\n      ]\n    }\n  }\n}];"
+      },
+      "id": "synthesize-data",
+      "name": "Synthesize Health, Security & Error Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://hermes-analysis:8642/v1/chat/completions",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Synthesize Health, Security & Error Data').first().json.hermesRequest) }}",
+        "options": {
+          "timeout": 90000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "analyze-with-hermes",
+      "name": "Assess System & Security with Hermes (agy)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CCI3dzADdFL7S6xu",
+          "name": "Hermes Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const hermesResp = $input.first()?.json || {};\nconst synthData = $('Synthesize Health, Security & Error Data').first()?.json || {};\nconst health = synthData.healthStatus || {};\nconst security = health.security || {};\n\nlet analysisText = 'Hermes 분석 결과를 생성하지 못했습니다.';\ntry {\n  if (hermesResp.choices && hermesResp.choices[0] && hermesResp.choices[0].message) {\n    analysisText = hermesResp.choices[0].message.content;\n  }\n} catch (e) {\n  analysisText = `분석 결과 파싱 오류: ${e.message}`;\n}\n\n// HTML 이스케이프 함수\nfunction esc(str) {\n  return String(str ?? '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;');\n}\n\n// 간단 요약 헤더\nconst falcoCritCount = security.falco?.by_priority?.Critical || 0;\nconst falcoStatus = falcoCritCount > 0 ? `⚠️ Critical ${falcoCritCount}건` : '🟢 정상';\nconst fail2banNewBans = security.fail2ban?.new_bans_24h || 0;\nconst fail2banStatus = `신규 차단 ${fail2banNewBans}건 (누적/복원 ${security.fail2ban?.restore_bans || 0}건)`;\n\nconst pgStatus = health.backups?.postgres?.status === 'OK' ? '🟢 정상' : '🔴 점검필요';\nconst minioStatus = health.backups?.minio?.status === 'OK' ? '🟢 정상' : '🔴 점검필요';\nconst rebootStatus = health.server_updates?.reboot_required ? '⚠️ 재부팅 필요' : '🟢 정상 (가동: ' + (health.server_updates?.uptime || 'N/A') + ')';\nconst systemErrCount = (health.system_errors?.journal_errors_sample?.length || 0);\nconst systemStatus = systemErrCount === 0 ? '🟢 정상' : `⚠️ 경보/에러 ${systemErrCount}건`;\nconst npmAuditStatus = (health.npm_audit?.total_vulnerabilities || 0) > 0 ? `⚠️ 취약점 ${health.npm_audit.total_vulnerabilities}건` : '🟢 취약점 없음';\nconst dockerStatus = `${health.docker?.running_count || 0}/${health.docker?.total_containers || 0}대 실행중` + ((health.docker?.issues_count || 0) > 0 ? ` (비정상 ${health.docker.issues_count})` : '');\n\nconst telegramMessage = `🌅 <b>[DGST] 일일 정기 시스템 &amp; SRE 모닝 브리핑 (08:00 KST)</b>\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n🛡️ <b>Falco 보안:</b> ${falcoStatus}\n🚫 <b>Fail2ban 차단:</b> ${fail2banStatus}\n🖥️ <b>시스템 OS 로그:</b> ${systemStatus}\n💾 <b>백업 상태:</b> PG: ${pgStatus} | MinIO: ${minioStatus}\n🔄 <b>서버/재기동:</b> ${rebootStatus}\n📦 <b>npm audit:</b> ${npmAuditStatus}\n🐳 <b>Docker:</b> ${dockerStatus}\n🚨 <b>24h 전체 에러로그:</b> ${synthData.totalErrorLogs || 0}건 (FATAL: ${synthData.fatalCount || 0})\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n<b>🤖 Hermes (agy) 심층 SRE 진단 보고서</b>\n\n${esc(analysisText)}`;\n\nreturn [{\n  json: {\n    chat_id: \"-1003722058680\",\n    message_thread_id: 20,\n    text: telegramMessage,\n    parse_mode: \"HTML\",\n    disable_web_page_preview: true\n  }\n}];"
+      },
+      "id": "format-telegram",
+      "name": "Format Telegram Morning Briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML",
+          "message_thread_id": "={{ $json.message_thread_id }}"
+        }
+      },
+      "id": "send-telegram",
+      "name": "Send Telegram Morning Briefing",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1560, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "1Ox1oP032CIrpFwh",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "### 🌅 DGST 일일 정기 시스템 & SRE 모닝 브리핑 (08:00 KST)\n매일 아침 08:00 KST에 전체 시스템 상태를 종합 진단합니다:\n1. 🛡️ Falco 런타임 보안 이벤트 & Fail2ban 공격 차단 통계\n2. 🖥️ OS 시스템 & 커널 에러 로그 (journald, dmesg, systemd)\n3. 💾 PostgreSQL / MinIO 백업 상태 점검\n4. 🔄 서버 OS 업데이트 & 재기동 이력/필요 여부\n5. 📦 DGST npm audit 보안 취약점 및 패키지 업데이트 점검\n6. 🐳 Docker 컨테이너 상태 점검\n7. ⚡ 고부하 / 리소스 과점유 프로세스 분석 및 agy 진단 권고\n8. 🚨 직전 24시간 전체 인프라/서비스 Loki 에러 로그 분석",
+        "height": 290,
+        "width": 520,
+        "color": 5
+      },
+      "id": "note-overview",
+      "name": "Workflow overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, -20]
+    }
+  ],
+  "connections": {
+    "Start daily analysis at 08:00 KST": {
+      "main": [
+        [
+          {
+            "node": "Read System Health Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On-demand Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read System Health Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read System Health Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read System Health Status": {
+      "main": [
+        [
+          {
+            "node": "Fetch previous 24h error logs from Loki (All Services)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch previous 24h error logs from Loki (All Services)": {
+      "main": [
+        [
+          {
+            "node": "Synthesize Health, Security & Error Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthesize Health, Security & Error Data": {
+      "main": [
+        [
+          {
+            "node": "Assess System & Security with Hermes (agy)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assess System & Security with Hermes (agy)": {
+      "main": [
+        [
+          {
+            "node": "Format Telegram Morning Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Telegram Morning Briefing": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Morning Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Seoul",
+    "availableInMCP": true
+  },
+  "tags": [
+    {
+      "id": "0NY0BOmekGo7VVCM",
+      "name": "DGST"
+    },
+    {
+      "id": "peb04PhcPUFWAPUN",
+      "name": "Monitoring"
+    },
+    {
+      "id": "OrQrPw1Gr3HURN6M",
+      "name": "Hermes"
+    }
+  ],
+  "active": true
+}
