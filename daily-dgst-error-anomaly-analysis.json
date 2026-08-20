@@ -1,313 +1,849 @@
-{
-  "id": "dgst-daily-morning-briefing",
-  "name": "DGST Daily Morning Health & Anomaly Analysis (08:00 KST)",
-  "nodes": [
-    {
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "cronExpression",
-              "expression": "0 8 * * *"
-            }
-          ]
-        }
-      },
-      "id": "schedule-daily-0800",
-      "name": "Start daily analysis at 08:00 KST",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": [240, 300],
-      "notes": "워크플로 타임존을 Asia/Seoul로 설정하여 매일 한국 시간 아침 08시에 실행됩니다."
-    },
-    {
-      "parameters": {
-        "httpMethod": "POST",
-        "path": "dgst-daily-morning-briefing",
-        "responseMode": "onReceived",
-        "options": {
-          "responseData": "{\"status\":\"ok\",\"message\":\"Morning briefing triggered\"}"
-        }
-      },
-      "id": "webhook-daily-briefing",
-      "name": "On-demand Webhook Trigger",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [240, 480],
-      "webhookId": "dgst-daily-morning-briefing"
-    },
-    {
-      "parameters": {},
-      "id": "manual-daily-briefing",
-      "name": "Manual Test Trigger",
-      "type": "n8n-nodes-base.manualTrigger",
-      "typeVersion": 1,
-      "position": [240, 120]
-    },
-    {
-      "parameters": {
-        "fileSelector": "/files/daily_system_status.json",
-        "options": {}
-      },
-      "id": "read-health-status",
-      "name": "Read System Health Status",
-      "type": "n8n-nodes-base.readWriteFile",
-      "typeVersion": 1,
-      "position": [460, 300],
-      "notes": "호스트에서 수집된 백업, OS 업데이트/재부팅, Falco/Fail2ban 보안, npm audit, Docker, 리소스 과점유 프로세스 JSON을 읽습니다."
-    },
-    {
-      "parameters": {
-        "url": "http://100.74.208.69:3100/loki/api/v1/query_range",
-        "method": "GET",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "query",
-              "value": "={job=~\"..*\"} |~ \"(?i)(error|fatal|panic|exception|5[0-9]{2}|failed)\""
-            },
-            {
-              "name": "start",
-              "value": "={{ $now.minus({ hours: 24 }).toMillis() * 1000000 }}"
-            },
-            {
-              "name": "end",
-              "value": "={{ $now.toMillis() * 1000000 }}"
-            },
-            {
-              "name": "limit",
-              "value": "1000"
-            },
-            {
-              "name": "direction",
-              "value": "BACKWARD"
-            }
-          ]
+[
+  {
+    "updatedAt": "2026-08-20T08:43:18.479Z",
+    "createdAt": "2026-08-19T23:52:23.326Z",
+    "id": "dgst-daily-morning-briefing",
+    "name": "DGST Daily Morning Health & Anomaly Analysis (08:00 KST)",
+    "description": null,
+    "active": true,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "0 8 * * *"
+              }
+            ]
+          }
         },
-        "options": {
-          "timeout": 30000,
-          "response": {
+        "id": "schedule-daily-0800",
+        "name": "Start daily analysis at 08:00 KST",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          240,
+          304
+        ],
+        "notes": "워크플로 타임존을 Asia/Seoul로 설정하여 매일 한국 시간 아침 08시에 실행됩니다."
+      },
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "dgst-daily-morning-briefing",
+          "options": {
+            "responseData": "{\"status\":\"ok\",\"message\":\"Morning briefing triggered\"}"
+          }
+        },
+        "id": "webhook-daily-briefing",
+        "name": "On-demand Webhook Trigger",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          240,
+          480
+        ],
+        "webhookId": "dgst-daily-morning-briefing"
+      },
+      {
+        "parameters": {},
+        "id": "manual-daily-briefing",
+        "name": "Manual Test Trigger",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          240,
+          128
+        ]
+      },
+      {
+        "parameters": {
+          "fileSelector": "/files/daily_system_status.json",
+          "options": {}
+        },
+        "id": "read-health-status",
+        "name": "Host status file (optional; Grafana/Loki fallback)",
+        "type": "n8n-nodes-base.readWriteFile",
+        "typeVersion": 1,
+        "position": [
+          464,
+          304
+        ],
+        "notes": "호스트에서 수집된 백업, OS 업데이트/재부팅, Falco/Fail2ban 보안, npm audit, Docker, 리소스 과점유 프로세스 JSON을 읽습니다."
+      },
+      {
+        "parameters": {
+          "url": "http://100.74.208.69:3100/loki/api/v1/query_range",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "query",
+                "value": "{service=\"dgst\", level=~\"warn|error\"}"
+              },
+              {
+                "name": "start",
+                "value": "={{ $now.minus({ hours: 24 }).toMillis() * 1000000 }}"
+              },
+              {
+                "name": "end",
+                "value": "={{ $now.toMillis() * 1000000 }}"
+              },
+              {
+                "name": "limit",
+                "value": "1000"
+              },
+              {
+                "name": "direction",
+                "value": "BACKWARD"
+              }
+            ]
+          },
+          "options": {
             "response": {
-              "responseFormat": "json"
-            }
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 30000
+          }
+        },
+        "id": "fetch-loki-24h",
+        "name": "Fetch DGST warn/error logs from Loki",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          688,
+          304
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000
+      },
+      {
+        "parameters": {
+          "jsCode": "const lokiItem = $('Fetch DGST warn/error logs from Loki').first()?.json || {};\nconst streams = lokiItem.data?.result ?? [];\nconst records = [];\n\nfor (const stream of streams) {\n  const labels = stream.stream || {};\n  for (const [timestamp, raw] of stream.values ?? []) {\n    let parsed = raw;\n    try { parsed = JSON.parse(raw); } catch {}\n    const message = typeof parsed === 'string' ? parsed : String(parsed.message ?? raw);\n    const level = typeof parsed === 'object' ? String(parsed.level ?? '') : '';\n    const status = typeof parsed === 'object' ? Number(parsed.status ?? parsed.statusCode ?? 0) : 0;\n    records.push({ timestamp, labels, raw, message, level, status });\n  }\n}\n\nconst sampleLines = [];\nconst fingerprints = new Map();\nlet fatalCount = 0;\nlet serverErrorCount = 0;\nlet appArmorDeniedCount = 0;\nlet fail2banBanCount = 0;\nlet fail2banUnbanCount = 0;\n\nfor (const record of records) {\n  const searchable = `${record.level} ${record.message} ${record.raw}`;\n  const normalized = `[${record.labels.job || record.labels.service || 'unknown'}] ` + record.message\n    .replace(/\\\\b[0-9a-f]{8,}\\\\b/gi, '<id>')\n    .replace(/\\\\b\\\\d+\\\\b/g, '<n>')\n    .slice(0, 300);\n  fingerprints.set(normalized, (fingerprints.get(normalized) ?? 0) + 1);\n\n  if (/(fatal|panic)/i.test(searchable)) fatalCount++;\n  if ((record.status >= 500 && record.status < 600) || /\\\\b5\\\\d{2}\\\\b/.test(searchable)) serverErrorCount++;\n  if (/apparmor=.*DENIED|userns_create|capname=\"sys_admin\"/i.test(searchable)) appArmorDeniedCount++;\n  if (/fail2ban/i.test(searchable) && /\\\\bBan\\\\b/i.test(searchable)) fail2banBanCount++;\n  if (/fail2ban/i.test(searchable) && /\\\\bUnban\\\\b/i.test(searchable)) fail2banUnbanCount++;\n\n  if (sampleLines.length < 35) {\n    sampleLines.push({\n      timestamp: record.timestamp,\n      job: record.labels.job || record.labels.service || 'unknown',\n      level: record.level,\n      status: record.status,\n      text: record.message.slice(0, 1000),\n    });\n  }\n}\n\nconst topPatterns = [...fingerprints.entries()]\n  .sort((a, b) => b[1] - a[1])\n  .slice(0, 12)\n  .map(([pattern, count]) => ({ pattern, count }));\n\nconst inventoryResponse = $('Fetch cAdvisor container inventory').first()?.json || {};\nconst cpuResponse = $('Fetch cAdvisor CPU usage').first()?.json || {};\nconst memoryResponse = $('Fetch cAdvisor memory usage').first()?.json || {};\nconst processCpuResponse = $('Fetch host process CPU usage').first()?.json || {};\nconst processMemoryResponse = $('Fetch host process memory usage').first()?.json || {};\nconst infraMetricsResponse = $('Fetch host and infrastructure metrics').first()?.json || {};\nconst infraSecurityResponse = $('Fetch AppArmor and Fail2ban metrics').first()?.json || {};\nconst journalSamplesResponse = $('Fetch journal error samples').first()?.json || {};\n\nconst inventorySeries = inventoryResponse.data?.result ?? [];\nconst cadvisorUpSeries = inventorySeries.find((series) => series.metric?.dgst_metric === 'cadvisor_up');\nconst cadvisorUp = Number(cadvisorUpSeries?.value?.[1] ?? 0) === 1;\nconst containersByName = new Map();\n\nfor (const series of inventorySeries.filter((entry) => entry.metric?.dgst_metric === 'inventory')) {\n  const metric = series.metric || {};\n  const name = metric.name || 'unknown';\n  const restartRaw = metric.container_label_restartcount;\n  containersByName.set(name, {\n    name,\n    image: metric.image || 'unknown',\n    project: metric.container_label_com_docker_compose_project || '',\n    service: metric.container_label_com_docker_compose_service || '',\n    restartCount: restartRaw === undefined ? null : Number(restartRaw),\n  });\n}\n\nconst containers = [...containersByName.values()].sort((a, b) => a.name.localeCompare(b.name));\nconst restartKnownContainers = containers.filter((container) => Number.isFinite(container.restartCount));\nconst highRestartContainers = restartKnownContainers\n  .filter((container) => container.restartCount >= 5)\n  .sort((a, b) => b.restartCount - a.restartCount)\n  .slice(0, 10);\n\nconst topCpu = (cpuResponse.data?.result ?? []).map((series) => ({\n  name: series.metric?.name || 'unknown',\n  cores: Number(Number(series.value?.[1] ?? 0).toFixed(4)),\n}));\n\nconst topMemory = (memoryResponse.data?.result ?? []).map((series) => ({\n  name: series.metric?.name || 'unknown',\n  bytes: Number(series.value?.[1] ?? 0),\n  mib: Number((Number(series.value?.[1] ?? 0) / 1024 / 1024).toFixed(1)),\n}));\n\nconst processCpuSeries = processCpuResponse.data?.result ?? [];\nconst processExporterUpSeries = processCpuSeries.find((series) => series.metric?.dgst_metric === 'process_exporter_up');\nconst processExporterUp = Number(processExporterUpSeries?.value?.[1] ?? 0) === 1;\nconst hostTopCpu = processCpuSeries\n  .filter((series) => series.metric?.dgst_metric === 'cpu')\n  .map((series) => ({\n    name: series.metric?.groupname || 'unknown',\n    cores: Number(Number(series.value?.[1] ?? 0).toFixed(4)),\n  }));\nconst hostTopMemory = (processMemoryResponse.data?.result ?? []).map((series) => ({\n  name: series.metric?.groupname || 'unknown',\n  bytes: Number(series.value?.[1] ?? 0),\n  mib: Number((Number(series.value?.[1] ?? 0) / 1024 / 1024).toFixed(1)),\n}));\n\nconst infraSeries = infraMetricsResponse.data?.result ?? [];\nconst infraByName = (name) => infraSeries.filter((series) => series.metric?.dgst_metric === name);\nconst infraValue = (name, fallback = 0) => Number(infraByName(name)[0]?.value?.[1] ?? fallback);\nconst infraSecuritySeries = infraSecurityResponse.data?.result ?? [];\nconst securityByName = (name) => infraSecuritySeries.filter((series) => series.metric?.dgst_metric === name);\nconst securityValue = (name, fallback = 0) => Number(securityByName(name)[0]?.value?.[1] ?? fallback);\n\nconst backupMetricValue = (metricName, job) => {\n  const series = infraByName(metricName).find((entry) => entry.metric?.exported_job === job);\n  if (!series || series.value?.[1] === undefined) return null;\n  const value = Number(series.value[1]);\n  return Number.isFinite(value) ? value : null;\n};\nconst backupJob = (job, warningAgeSeconds, criticalAgeSeconds) => {\n  const statusValue = backupMetricValue('backup_status', job);\n  const ageSeconds = backupMetricValue('backup_age_seconds', job);\n  const durationSeconds = backupMetricValue('backup_duration_seconds', job);\n  const sizeBytes = backupMetricValue('backup_size_bytes', job);\n  const observed = statusValue !== null || ageSeconds !== null;\n  let severity = 'unavailable';\n  if (observed) {\n    severity = statusValue !== 1 || ageSeconds === null || ageSeconds >= criticalAgeSeconds\n      ? 'critical'\n      : ageSeconds >= warningAgeSeconds ? 'warning' : 'normal';\n  }\n  return {\n    job,\n    observed,\n    success: statusValue === 1,\n    statusValue,\n    severity,\n    ageSeconds: ageSeconds === null ? null : Math.round(ageSeconds),\n    ageHours: ageSeconds === null ? null : Number((ageSeconds / 3600).toFixed(1)),\n    durationSeconds: durationSeconds === null ? null : Number(durationSeconds.toFixed(1)),\n    sizeBytes,\n    warningAgeSeconds,\n    criticalAgeSeconds,\n  };\n};\nconst postgresBackup = backupJob('postgres', 90000, 172800);\nconst minioBackup = backupJob('minio', 7200, 14400);\nconst backupsObserved = postgresBackup.observed || minioBackup.observed;\nconst backupsHealthy = postgresBackup.severity === 'normal' && minioBackup.severity === 'normal';\n\nconst hostUp = infraValue('host_up') === 1;\nconst hostCpuCount = infraValue('host_cpu_count');\nconst hostUptimeSeconds = infraValue('host_uptime_seconds');\nconst hostMemoryUsedPct = Number(infraValue('host_memory_used_pct').toFixed(1));\nconst hostLoad1 = Number(infraValue('host_load1').toFixed(2));\nconst hostFilesystems = infraByName('host_fs_used_pct')\n  .map((series) => ({\n    mountpoint: series.metric?.mountpoint || 'unknown',\n    usedPct: Number(Number(series.value?.[1] ?? 0).toFixed(1)),\n  }))\n  .sort((a, b) => b.usedPct - a.usedPct);\n\nconst postgresUp = infraValue('postgres_up') === 1;\nconst postgresScrapeError = infraValue('postgres_scrape_error');\nconst postgresReplicationLagSeconds = Number(infraValue('postgres_replication_lag_seconds').toFixed(3));\n\nconst minioUp = infraValue('minio_up') === 1;\nconst minioNodesOnline = infraValue('minio_nodes_online');\nconst minioDrivesTotal = infraValue('minio_drives_total');\nconst minioDrivesOnline = infraValue('minio_drives_online');\nconst minioReadHealthy = infraByName('minio_read_health').length > 0 &&\n  infraByName('minio_read_health').every((series) => Number(series.value?.[1] ?? 0) === 1);\nconst minioWriteHealthy = infraByName('minio_write_health').length > 0 &&\n  infraByName('minio_write_health').every((series) => Number(series.value?.[1] ?? 0) === 1);\n\nconst hostOomKills24h = Math.round(infraValue('host_oom_kills_24h'));\nconst containerOom24h = infraByName('container_oom_24h')\n  .map((series) => ({ name: series.metric?.name || 'unknown', count: Math.round(Number(series.value?.[1] ?? 0)) }))\n  .filter((entry) => entry.count > 0)\n  .sort((a, b) => b.count - a.count);\nconst throttledContainers = infraByName('container_throttle_ratio')\n  .map((series) => ({\n    name: series.metric?.name || 'unknown',\n    ratio: Number(Number(series.value?.[1] ?? 0).toFixed(4)),\n    percent: Number((Number(series.value?.[1] ?? 0) * 100).toFixed(2)),\n  }))\n  .filter((entry) => entry.ratio > 0)\n  .sort((a, b) => b.ratio - a.ratio);\n\nconst falcoUp = infraValue('falco_up') === 1;\nconst falcosidekickUp = infraValue('falcosidekick_up') === 1;\nconst falcoEventsByPriority = infraByName('falco_events_24h').map((series) => ({\n  priority: series.metric?.priority || 'unknown',\n  count: Math.round(Number(series.value?.[1] ?? 0)),\n}));\nconst falcoEvents24h = falcoEventsByPriority.reduce((sum, entry) => sum + entry.count, 0);\nconst falcoCaptureDrops24h = Math.round(infraValue('falco_capture_drops_24h'));\nconst falcoOutputDrops24h = Math.round(infraValue('falco_output_drops_24h'));\n\nconst infraAppArmorDeniedCount = Math.round(securityValue('apparmor_denied'));\nconst appArmorUsernsAuditCount = Math.round(securityValue('apparmor_userns_audit'));\nconst fail2banEvents = securityByName('fail2ban_event').map((series) => ({\n  action: series.metric?.action || 'unknown',\n  jail: series.metric?.jail || 'unknown',\n  count: Math.round(Number(series.value?.[1] ?? 0)),\n}));\nconst infraFail2banBanCount = fail2banEvents\n  .filter((entry) => entry.action === 'Ban')\n  .reduce((sum, entry) => sum + entry.count, 0);\nconst infraFail2banUnbanCount = fail2banEvents\n  .filter((entry) => entry.action === 'Unban')\n  .reduce((sum, entry) => sum + entry.count, 0);\n\nconst journalMetricSeries = securityByName('journal_event');\nconst journalErrors24h = journalMetricSeries\n  .filter((series) => String(series.metric?.priority || '').toLowerCase() === 'error')\n  .reduce((sum, series) => sum + Math.round(Number(series.value?.[1] ?? 0)), 0);\nconst journalByUnitMap = new Map();\nfor (const series of journalMetricSeries) {\n  const unit = series.metric?.unit || 'unknown';\n  const priority = series.metric?.priority || 'unknown';\n  const key = `${unit}|${priority}`;\n  journalByUnitMap.set(key, {\n    unit,\n    priority,\n    syslogIdentifier: series.metric?.syslog_identifier || '',\n    count: (journalByUnitMap.get(key)?.count || 0) + Math.round(Number(series.value?.[1] ?? 0)),\n  });\n}\nconst journalByUnit = [...journalByUnitMap.values()].sort((a, b) => b.count - a.count);\nconst journalSamples = [];\nfor (const stream of journalSamplesResponse.data?.result ?? []) {\n  const labels = stream.stream || {};\n  for (const [timestamp, line] of stream.values ?? []) {\n    journalSamples.push({\n      timestamp,\n      unit: labels.unit || 'unknown',\n      priority: labels.priority || 'unknown',\n      syslogIdentifier: labels.syslog_identifier || '',\n      text: String(line).slice(0, 800),\n    });\n  }\n}\njournalSamples.sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));\n\nconst uptimeKumaResponse = $('Fetch Uptime Kuma monitor metrics').first()?.json || {};\nconst uptimeKumaMetrics = String(uptimeKumaResponse.metrics ?? '');\n\nfunction parsePrometheusLabels(rawLabels) {\n  const labels = {};\n  const labelPattern = /([a-zA-Z_][a-zA-Z0-9_]*)=\"((?:\\\\.|[^\"])*)\"/g;\n  let match;\n  while ((match = labelPattern.exec(rawLabels)) !== null) {\n    labels[match[1]] = match[2]\n      .replace(/\\\\n/g, '\\n')\n      .replace(/\\\\\"/g, '\"')\n      .replace(/\\\\\\\\/g, '\\\\');\n  }\n  return labels;\n}\n\nfunction metricSamples(metricName) {\n  const samples = [];\n  for (const line of uptimeKumaMetrics.split('\\n')) {\n    if (!line.startsWith(metricName)) continue;\n    const match = line.match(/^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\\{(.*)\\})?\\s+([-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?)/);\n    if (!match || match[1] !== metricName) continue;\n    samples.push({\n      labels: parsePrometheusLabels(match[2] || ''),\n      value: Number(match[3]),\n    });\n  }\n  return samples;\n}\n\nconst monitorStatusSamples = metricSamples('monitor_status');\nconst responseTimeSamples = metricSamples('monitor_response_time');\nconst certDaysSamples = metricSamples('monitor_cert_days_remaining');\nconst certValidSamples = metricSamples('monitor_cert_is_valid');\nconst dailyUptimeSamples = metricSamples('monitor_uptime_ratio').filter((sample) => sample.labels.window === '1d');\n\nconst monitorStatuses = monitorStatusSamples.map((sample) => ({\n  name: sample.labels.monitor_name || 'unknown',\n  type: sample.labels.monitor_type || 'unknown',\n  url: sample.labels.monitor_url || sample.labels.monitor_hostname || '',\n  statusCode: sample.value,\n  status: sample.value === 1 ? 'up' : sample.value === 0 ? 'down' : sample.value === 2 ? 'pending' : sample.value === 3 ? 'maintenance' : 'unknown',\n}));\n\nconst responseTimes = responseTimeSamples\n  .map((sample) => ({\n    name: sample.labels.monitor_name || 'unknown',\n    milliseconds: Number(sample.value.toFixed(1)),\n  }))\n  .sort((a, b) => b.milliseconds - a.milliseconds);\n\nconst invalidCertificates = certValidSamples\n  .filter((sample) => sample.value === 0)\n  .map((sample) => sample.labels.monitor_name || 'unknown');\n\nconst expiringCertificates = certDaysSamples\n  .filter((sample) => sample.value >= 0 && sample.value <= 14)\n  .map((sample) => ({\n    name: sample.labels.monitor_name || 'unknown',\n    daysRemaining: Number(sample.value.toFixed(1)),\n  }))\n  .sort((a, b) => a.daysRemaining - b.daysRemaining);\n\nconst lowestDailyUptime = dailyUptimeSamples\n  .map((sample) => ({\n    name: sample.labels.monitor_name || 'unknown',\n    percent: Number((sample.value * 100).toFixed(3)),\n  }))\n  .sort((a, b) => a.percent - b.percent)\n  .slice(0, 10);\n\nconst uptimeKumaSummary = {\n  status: monitorStatuses.length ? 'observed' : 'unavailable',\n  source: 'Uptime Kuma /metrics API',\n  total: monitorStatuses.length,\n  up: monitorStatuses.filter((monitor) => monitor.status === 'up').length,\n  down: monitorStatuses.filter((monitor) => monitor.status === 'down').length,\n  pending: monitorStatuses.filter((monitor) => monitor.status === 'pending').length,\n  maintenance: monitorStatuses.filter((monitor) => monitor.status === 'maintenance').length,\n  unknown: monitorStatuses.filter((monitor) => monitor.status === 'unknown').length,\n  downMonitors: monitorStatuses.filter((monitor) => monitor.status === 'down'),\n  topResponseTimes: responseTimes.slice(0, 10),\n  slowMonitors: responseTimes.filter((monitor) => monitor.milliseconds >= 2000).slice(0, 10),\n  lowestDailyUptime,\n  invalidCertificates,\n  expiringCertificates,\n  reason: monitorStatuses.length\n    ? 'Uptime Kuma가 현재 노출한 monitor_status 기준'\n    : 'Uptime Kuma /metrics 응답에서 monitor_status를 찾지 못함',\n};\n\nconst totalErrorLogs = records.length;\nconst healthStatus = {\n  source: 'Grafana/Loki query_range',\n  collectionWindow: {\n    start: $now.minus({ hours: 24 }).toISO(),\n    end: $now.toISO(),\n  },\n  coverage: {\n    grafanaLoki: 'available',\n    prometheusCadvisor: 'available',\n    prometheusProcessExporter: processExporterUp ? 'available' : 'unavailable',\n    prometheusInfrastructure: infraSeries.length ? 'available' : 'unavailable',\n    prometheusBackups: backupsObserved ? 'available' : 'unavailable',\n    lokiHostSecurity: infraSecuritySeries.length ? 'available' : 'unavailable',\n    lokiSystemdJournal: journalMetricSeries.length ? 'available' : 'unavailable',\n    uptimeKuma: uptimeKumaSummary.status === 'observed' ? 'available' : 'unavailable',\n    hostFilesystem: 'unavailable',\n    hostCommands: 'unavailable',\n  },\n  host: {\n    status: hostUp ? 'observed' : 'unavailable',\n    source: 'Prometheus/node-exporter',\n    up: hostUp,\n    cpuCount: hostCpuCount,\n    uptimeSeconds: hostUptimeSeconds,\n    uptimeHours: Number((hostUptimeSeconds / 3600).toFixed(1)),\n    memoryUsedPct: hostMemoryUsedPct,\n    load1: hostLoad1,\n    filesystems: hostFilesystems,\n    reason: hostUp ? 'node-exporter 실측값' : 'Prometheus에서 node-exporter up=1을 확인하지 못함',\n  },\n  security: {\n    appArmor: {\n      status: infraSecuritySeries.length ? 'observed' : 'unavailable',\n      source: 'Loki/varlogs kern.log',\n      denied24h: infraAppArmorDeniedCount,\n      usernsAudit24h: appArmorUsernsAuditCount,\n      reason: infraSecuritySeries.length ? 'AppArmor DENIED와 userns_create AUDIT를 분리 집계' : 'Loki AppArmor 집계 결과 없음',\n    },\n    falco: {\n      status: falcoUp && falcosidekickUp ? 'observed' : 'unavailable',\n      source: 'Prometheus/Falco + Falcosidekick',\n      falcoUp,\n      falcosidekickUp,\n      events24h: falcoEvents24h,\n      eventsByPriority: falcoEventsByPriority,\n      captureDrops24h: falcoCaptureDrops24h,\n      outputDrops24h: falcoOutputDrops24h,\n      reason: falcoUp && falcosidekickUp ? 'Falco 이벤트와 수집 drop 실측값' : 'Falco 또는 Falcosidekick target down',\n    },\n    fail2ban: {\n      status: infraSecuritySeries.length ? 'observed' : 'unavailable',\n      source: 'Loki/fail2ban-geoip',\n      bans24h: infraFail2banBanCount,\n      unbans24h: infraFail2banUnbanCount,\n      events: fail2banEvents,\n      reason: infraSecuritySeries.length ? 'Fail2ban Ban/Unban 로그 실측값' : 'Loki Fail2ban 집계 결과 없음',\n    },\n  },\n  systemErrors: {\n    status: infraSecuritySeries.length ? 'observed' : 'unavailable',\n    appArmorDeniedCount: infraAppArmorDeniedCount,\n    appArmorUsernsAuditCount,\n    reason: infraSecuritySeries.length ? 'Loki 호스트 커널 로그 집계' : '호스트 커널 로그 미수집',\n  },\n  journal: {\n    status: journalMetricSeries.length ? 'observed' : 'unavailable',\n    source: 'Alloy/Loki systemd-journal',\n    errors24h: journalErrors24h,\n    byUnit: journalByUnit,\n    samples: journalSamples.slice(0, 20),\n    reason: journalMetricSeries.length\n      ? 'Alloy가 수집한 systemd journal priority=error 기준'\n      : 'Loki systemd-journal 집계 결과 없음',\n  },\n  postgres: {\n    status: postgresUp ? 'observed' : 'unavailable',\n    source: 'Prometheus/postgres-exporter',\n    up: postgresUp,\n    scrapeError: postgresScrapeError,\n    replicationLagSeconds: postgresReplicationLagSeconds,\n    healthy: postgresUp && postgresScrapeError === 0,\n    reason: postgresUp ? 'postgres-exporter target과 scrape 상태 기준' : 'postgres-exporter target down',\n  },\n  minio: {\n    status: minioUp ? 'observed' : 'unavailable',\n    source: 'Prometheus/MinIO v3',\n    up: minioUp,\n    nodesOnline: minioNodesOnline,\n    drivesOnline: minioDrivesOnline,\n    drivesTotal: minioDrivesTotal,\n    readHealthy: minioReadHealthy,\n    writeHealthy: minioWriteHealthy,\n    healthy: minioUp && minioDrivesTotal > 0 && minioDrivesOnline === minioDrivesTotal && minioReadHealthy && minioWriteHealthy,\n    reason: minioUp ? 'MinIO node/drive/read/write health 실측값' : 'MinIO target down',\n  },\n  containerResources: {\n    status: cadvisorUp ? 'observed' : 'unavailable',\n    source: 'Prometheus/cAdvisor + node-exporter',\n    hostOomKills24h,\n    containerOom24h,\n    throttledContainers,\n    reason: cadvisorUp ? '최근 24시간 OOM 증가량과 현재 5분 CPU throttling 비율' : 'cAdvisor target down',\n  },\n  backups: {\n    status: backupsObserved ? 'observed' : 'unavailable',\n    source: 'Prometheus/node-exporter textfile collector',\n    healthy: backupsHealthy,\n    jobs: {\n      postgres: postgresBackup,\n      minio: minioBackup,\n    },\n    reason: backupsObserved\n      ? '백업 스크립트가 노출한 status/last-success/duration/size 메트릭 기준. 복구 가능성은 별도 검증 필요'\n      : 'Prometheus에서 PostgreSQL/MinIO 백업 메트릭을 찾지 못함',\n  },\n  serviceAvailability: uptimeKumaSummary,\n  serverUpdates: {\n    status: 'unavailable',\n    uptimeSeconds: hostUptimeSeconds,\n    reason: '호스트 uptime은 node-exporter로 관측됨. apt 업데이트·재부팅 필요 플래그는 별도 textfile 수집 필요',\n  },\n  npmAudit: {\n    status: 'unavailable',\n    reason: 'npm audit 결과는 호스트/CI 수집 필요',\n  },\n  hostProcesses: {\n    status: processExporterUp ? 'observed' : 'unavailable',\n    source: 'Prometheus/process-exporter',\n    exporterUp: processExporterUp,\n    grouping: 'Linux comm 실행명 기준 집계',\n    topCpu: hostTopCpu,\n    topMemory: hostTopMemory,\n    reason: processExporterUp\n      ? '호스트 /proc를 process-exporter가 실행명별로 집계한 값'\n      : 'Prometheus에서 process-exporter up=1을 확인하지 못함',\n  },\n  docker: {\n    status: cadvisorUp ? 'observed' : 'unavailable',\n    source: 'Prometheus/cAdvisor',\n    cadvisorUp,\n    runningCount: containers.length,\n    totalObserved: containers.length,\n    restartKnownCount: restartKnownContainers.length,\n    highRestartContainers,\n    topCpu,\n    topMemory,\n    containers,\n    reason: cadvisorUp\n      ? 'cAdvisor가 현재 관측 중인 실행 컨테이너 기준. 중지/종료 컨테이너와 Docker Engine 전체 목록은 별도 API가 필요함'\n      : 'Prometheus에서 cAdvisor up=1을 확인하지 못함',\n  },\n};\n\nconst systemPrompt = `당신은 DGST 및 전체 인프라를 전담하는 시니어 SRE·보안 AI 에이전트 Hermes입니다.\n이번 보고서의 원천은 Grafana/Loki 로그, Prometheus의 node-exporter·postgres-exporter·MinIO·cAdvisor·Falco·process-exporter 메트릭, Uptime Kuma /metrics API입니다. Host/AppArmor/systemd Journal/PostgreSQL/MinIO/OOM·throttling/Falco/Fail2ban과 백업 상태·최근 성공 시각·소요시간은 실제 관측값입니다. Docker Engine API와 백업 저장소에는 직접 접근하지 못하며 백업 복구 가능성은 별도 검증 대상입니다.\n\n반드시 지킬 규칙:\n1. source가 unavailable인 항목을 정상으로 추정하지 마십시오. \"확인불가\"로 명시하십시오.\n2. Loki에서 실제 관측된 사실, 관측되지 않은 사실, 추론을 구분하십시오.\n3. Uptime Kuma의 monitor_status, 응답시간, 인증서 메트릭을 실제 서비스 가용성으로 판정하십시오. maintenance는 장애와 구분하십시오.\n4. cAdvisor로 확인 가능한 Docker 실행 상태·CPU·메모리는 실제 관측값으로 판정하십시오. 중지/종료 컨테이너는 확인불가로 구분하십시오.\n5. process-exporter의 실행명별 호스트 CPU·메모리 Top 목록을 분석하고 과점유 후보를 명시하십시오.\n6. Host 상태, AppArmor DENIED와 AUDIT, Alloy systemd Journal 오류와 반복 unit·메시지, PostgreSQL scrape, MinIO read/write/drive health, PostgreSQL·MinIO 백업 성공 여부와 경과시간, OOM/throttling, Falco event/drop, Fail2ban Ban/Unban을 각각 별도 판정하십시오.\n7. 백업 status=1은 작업 성공 신호일 뿐 복구 검증 완료를 뜻하지 않습니다.\n8. 호스트 접근이 필요한 항목은 마지막에 \"호스트/Exporter 추가 필요\"로 모아 사용자에게 알리십시오.\n9. Loki 로그의 HTTP 200 접근 로그를 실제 오류로 세지 마십시오.\n10. Markdown과 HTML 문법 없이 일반 텍스트로 작성하십시오. 제목은 대괄호, 목록은 하이픈을 사용하고 표는 만들지 마십시오.\n\n보고서 항목:\n1. 종합 상태\n2. Host/AppArmor/Journal/PostgreSQL/MinIO/OOM·throttling/Falco/Fail2ban, 서비스 가용성, Docker 현황\n3. 확인불가 항목과 필요한 수집 경로\n4. 즉시 조치 및 Grafana 대시보드/알림 권고`;\n\nconst userPayload = {\n  healthStatus,\n  errorLogsSummary: {\n    totalReturned: totalErrorLogs,\n    resultLimit: 1000,\n    limitReached: totalErrorLogs >= 1000,\n    fatalCount,\n    serverErrorCount,\n    appArmorDeniedCount,\n    topPatterns,\n    sampleLogs: sampleLines.slice(0, 15),\n  },\n};\n\nreturn [{\n  json: {\n    healthStatus,\n    totalErrorLogs,\n    fatalCount,\n    serverErrorCount,\n    appArmorDeniedCount,\n    hermesRequest: {\n      model: 'toss-trader-analysis',\n      temperature: 0.2,\n      max_tokens: 2200,\n      messages: [\n        { role: 'system', content: systemPrompt },\n        { role: 'user', content: JSON.stringify(userPayload, null, 2) },\n      ],\n    },\n  },\n}];",
+          "mode": "runOnceForAllItems",
+          "language": "javaScript"
+        },
+        "id": "synthesize-data",
+        "name": "Synthesize Health, Security & Error Data",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          912,
+          304
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://hermes-analysis:8642/v1/chat/completions",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpBearerAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($('Synthesize Health, Security & Error Data').first().json.hermesRequest) }}",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 90000
+          }
+        },
+        "id": "analyze-with-hermes",
+        "name": "Assess System & Security with Hermes (agy)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1120,
+          304
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "credentials": {
+          "httpBearerAuth": {
+            "id": "CCI3dzADdFL7S6xu",
+            "name": "Hermes Bearer Auth account"
           }
         }
       },
-      "id": "fetch-loki-24h",
-      "name": "Fetch previous 24h error logs from Loki (All Services)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [680, 300],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
-    },
-    {
-      "parameters": {
-        "jsCode": "// 1. 바이너리 파일에서 일일 시스템 상태 데이터 파싱\nlet healthStatus = {};\ntry {\n  const fileItem = $('Read System Health Status').first();\n  if (fileItem && fileItem.binary && fileItem.binary.data) {\n    const buf = Buffer.from(fileItem.binary.data.data, 'base64');\n    healthStatus = JSON.parse(buf.toString('utf-8'));\n  }\n} catch (e) {\n  healthStatus = { parseError: e.message };\n}\n\n// 2. 전체 Loki 서비스/인프라 에러 로그 파싱 및 패턴 집계\nconst lokiItem = $input.first()?.json || {};\nconst streams = lokiItem.data?.result ?? [];\nconst sampleLines = [];\nconst fingerprints = new Map();\nlet fatalCount = 0;\nlet serverErrorCount = 0;\n\nfor (const stream of streams) {\n  const job = stream.stream?.job || stream.stream?.service || 'unknown';\n  for (const [timestamp, raw] of stream.values ?? []) {\n    let record = raw;\n    try { record = JSON.parse(raw); } catch {}\n    const text = typeof record === 'string' ? record : (record.message ?? raw);\n    const level = typeof record === 'object' ? String(record.level ?? '') : '';\n    const status = typeof record === 'object' ? Number(record.status ?? record.statusCode ?? 0) : 0;\n    const normalized = `[${job}] ` + String(text)\n      .replace(/\\b[0-9a-f]{8,}\\b/gi, '<id>')\n      .replace(/\\b\\d+\\b/g, '<n>')\n      .slice(0, 300);\n    fingerprints.set(normalized, (fingerprints.get(normalized) ?? 0) + 1);\n    if (/(fatal|panic)/i.test(`${level} ${text}`)) fatalCount++;\n    if (status >= 500 && status < 600) serverErrorCount++;\n    if (sampleLines.length < 35) sampleLines.push({ timestamp, job, level, status, text: String(text).slice(0, 1000) });\n  }\n}\n\nconst topPatterns = [...fingerprints.entries()]\n  .sort((a, b) => b[1] - a[1])\n  .slice(0, 12)\n  .map(([pattern, count]) => ({ pattern, count }));\n\nconst totalErrorLogs = [...fingerprints.values()].reduce((sum, count) => sum + count, 0);\n\n// 3. Hermes AI 프롬프트 구성 (SRE & Security agy 에이전트 관점)\nconst systemPrompt = `당신은 DGST 및 전체 인프라를 전담하는 시니어 SRE & 보안 AI 에이전트 'Hermes (agy)'입니다.\n매일 아침 08:00 KST에 인프라 시스템 상태, 보안 경보(Falco, Fail2ban), 백업, OS 갱신/재기동, DGST npm audit, 고부하 프로세스, 24h 에러 로그를 종합 브리핑합니다.\n\n보고서는 개발팀/운영자가 아침에 출근하여 바로 확인할 수 있도록 명확하고 전문적으로 작성하십시오.\nHTML 태그를 사용하지 말고 표준 마크다운 형식으로 작성하십시오.\n\n작성 가이드라인:\n1. 📊 종합 시스템 & 보안 상태 판정 (🟢 정상 / 🟡 주의 / 🔴 경보)\n2. 🛡️ 보안 현황 (Falco 런타임 보안 경고 분석 + Fail2ban 24h 공격 차단 건수/주요 국가/Jail 분석)\n3. 🖥️ OS 시스템 & 커널 에러 로그 점검 (journald, dmesg, 실패한 systemd 서비스)\n4. 💾 백업 상태 점검 (PostgreSQL, MinIO 백업 성공 여부 및 최신 생성 상태)\n5. 🔄 서버 OS 업데이트 & 재기동 상태 (최근 apt 패키지 업데이트, 재부팅 필요 여부, Uptime)\n6. 📦 DGST npm audit (취약점 수치 및 업데이트 권고 패키지 요약)\n7. 🐳 Docker 컨테이너 및 인프라 서비스 현황 (전체/실행/비정상 컨테이너 현황)\n8. ⚡ 리소스 과점유 프로세스 & agy 활용 권고 (CPU/메모리 상위 프로세스 원인 진단 및 agy를 통한 튜닝 가이드)\n9. 🚨 직전 24시간 전체 서비스/인프라 에러 로그 요약 (FATAL, 5xx, 주요 에러 패턴)\n10. 💡 오늘의 SRE & 보안 권고 조치 사항 (구체적인 실행 명령어 포함)`;\n\nconst userPayload = {\n  healthStatus,\n  errorLogsSummary: {\n    window: { start: $now.minus({ hours: 24 }).toISO(), end: $now.toISO() },\n    totalErrorLogs,\n    fatalCount,\n    serverErrorCount,\n    topPatterns,\n    sampleLogs: sampleLines.slice(0, 15)\n  }\n};\n\nreturn [{\n  json: {\n    healthStatus,\n    totalErrorLogs,\n    fatalCount,\n    serverErrorCount,\n    hermesRequest: {\n      model: 'toss-trader-analysis',\n      temperature: 0.2,\n      max_tokens: 2500,\n      messages: [\n        { role: 'system', content: systemPrompt },\n        { role: 'user', content: JSON.stringify(userPayload, null, 2) }\n      ]\n    }\n  }\n}];"
+      {
+        "parameters": {
+          "jsCode": "const hermesResp = $input.first()?.json || {};\nconst synthData = $('Synthesize Health, Security & Error Data').first()?.json || {};\nconst health = synthData.healthStatus || {};\nconst security = health.security || {};\n\nlet analysisText = 'Hermes 분석 결과를 생성하지 못했습니다.';\ntry {\n  if (hermesResp.choices && hermesResp.choices[0] && hermesResp.choices[0].message) {\n    analysisText = hermesResp.choices[0].message.content;\n  }\n} catch (e) {\n  analysisText = `분석 결과 파싱 오류: ${e.message}`;\n}\n\nfunction toPlainText(str) {\n  return String(str ?? '')\n    .replace(/^#{1,6}\\s+/gm, '')\n    .replace(/\\*\\*(.*?)\\*\\*/g, '$1')\n    .replace(/__(.*?)__/g, '$1')\n    .replace(/```[a-zA-Z0-9_-]*\\n?/g, '')\n    .replace(/`([^`]+)`/g, '$1')\n    .replace(/^\\s*\\|?(?:\\s*:?-{3,}:?\\s*\\|)+\\s*$/gm, '')\n    .replace(/<[^>]+>/g, '')\n    .replace(/\\n{3,}/g, '\\n\\n')\n    .trim();\n}\n\nconst plainAnalysisText = toPlainText(analysisText);\n\nfunction availability(value, normalText = '정상') {\n  if (!value || value.status === 'unavailable') return '⚪ 확인불가';\n  if (value.status === 'observed') return '🟡 관측됨';\n  return `🟢 ${normalText}`;\n}\n\nconst host = health.host || {};\nlet hostStatus = '⚪ 확인불가';\nif (host.status === 'observed') {\n  const maxFs = host.filesystems?.[0];\n  const pressure = host.memoryUsedPct >= 90 || (host.cpuCount > 0 && host.load1 >= host.cpuCount) || (maxFs?.usedPct || 0) >= 90;\n  hostStatus = `${pressure ? '🟡' : '🟢'} uptime ${host.uptimeHours || 0}h / load ${host.load1 || 0} / RAM ${host.memoryUsedPct || 0}%`;\n  if (maxFs) hostStatus += ` / disk ${maxFs.mountpoint} ${maxFs.usedPct}%`;\n}\n\nconst appArmor = security.appArmor || {};\nconst appArmorStatus = appArmor.status === 'observed'\n  ? `${appArmor.denied24h > 0 ? '🔴' : '🟢'} DENIED ${appArmor.denied24h || 0} / userns AUDIT ${appArmor.usernsAudit24h || 0}`\n  : '⚪ 확인불가';\n\nconst journal = health.journal || {};\nlet journalStatus = '⚪ 확인불가';\nif (journal.status === 'observed') {\n  const topUnit = journal.byUnit?.[0];\n  journalStatus = `${journal.errors24h > 0 ? '🔴' : '🟢'} error ${journal.errors24h || 0}`;\n  if (topUnit) journalStatus += ` / ${topUnit.unit} ${topUnit.count}`;\n}\n\nconst postgres = health.postgres || {};\nconst postgresStatus = postgres.status === 'observed'\n  ? `${postgres.healthy ? '🟢' : '🔴'} UP ${postgres.up ? 1 : 0} / scrape error ${postgres.scrapeError || 0} / lag ${postgres.replicationLagSeconds || 0}s`\n  : '⚪ 확인불가';\n\nconst minio = health.minio || {};\nconst minioStatus = minio.status === 'observed'\n  ? `${minio.healthy ? '🟢' : '🔴'} node ${minio.nodesOnline || 0} / drive ${minio.drivesOnline || 0}/${minio.drivesTotal || 0} / R${minio.readHealthy ? 1 : 0} W${minio.writeHealthy ? 1 : 0}`\n  : '⚪ 확인불가';\n\nconst containerResources = health.containerResources || {};\nconst oomCount = (containerResources.containerOom24h || []).reduce((sum, entry) => sum + (entry.count || 0), 0);\nconst throttleCount = containerResources.throttledContainers?.length || 0;\nconst containerResourceStatus = containerResources.status === 'observed'\n  ? `${containerResources.hostOomKills24h || oomCount || throttleCount ? '🔴' : '🟢'} host OOM ${containerResources.hostOomKills24h || 0} / container OOM ${oomCount} / throttling ${throttleCount}개`\n  : '⚪ 확인불가';\n\nconst falco = security.falco || {};\nconst falcoDrops = (falco.captureDrops24h || 0) + (falco.outputDrops24h || 0);\nconst falcoStatus = falco.status === 'observed'\n  ? `${falcoDrops ? '🔴' : (falco.events24h ? '🟡' : '🟢')} UP / 이벤트 ${falco.events24h || 0} / drop ${falcoDrops}`\n  : '⚪ 확인불가';\n\nconst fail2banStatus = security.fail2ban?.status === 'observed'\n  ? `🟡 Ban ${security.fail2ban.bans24h || 0} / Unban ${security.fail2ban.unbans24h || 0}`\n  : '⚪ 확인불가';\nconst backups = health.backups || {};\nfunction formatBackupJob(label, backup) {\n  if (!backup?.observed) return `${label} 확인불가`;\n  const icon = backup.severity === 'normal' ? '🟢' : backup.severity === 'warning' ? '🟡' : '🔴';\n  const age = backup.ageHours === null || backup.ageHours === undefined ? '?' : `${backup.ageHours}h`;\n  const duration = backup.durationSeconds === null || backup.durationSeconds === undefined ? '?' : `${backup.durationSeconds}s`;\n  return `${icon} ${label} ${backup.success ? '성공' : '실패'} / ${age} 전 / ${duration}`;\n}\nconst backupStatus = backups.status === 'observed'\n  ? `${formatBackupJob('PG', backups.jobs?.postgres)} | ${formatBackupJob('MinIO', backups.jobs?.minio)}`\n  : '⚪ 확인불가';\nconst updateStatus = availability(health.serverUpdates);\nconst npmStatus = availability(health.npmAudit);\nconst serviceAvailability = health.serviceAvailability || {};\nlet uptimeKumaStatus = '⚪ 확인불가';\nif (serviceAvailability.status === 'observed') {\n  const down = serviceAvailability.down || 0;\n  const pending = serviceAvailability.pending || 0;\n  const maintenance = serviceAvailability.maintenance || 0;\n  const icon = down ? '🔴' : (pending ? '🟡' : '🟢');\n  uptimeKumaStatus = `${icon} ${serviceAvailability.up || 0}/${serviceAvailability.total || 0} 정상`;\n  if (down) uptimeKumaStatus += ` / 장애 ${down}개`;\n  if (pending) uptimeKumaStatus += ` / 대기 ${pending}개`;\n  if (maintenance) uptimeKumaStatus += ` / 점검중 ${maintenance}개`;\n}\n\nconst hostProcesses = health.hostProcesses || {};\nlet hostProcessStatus = '⚪ 확인불가';\nif (hostProcesses.status === 'observed') {\n  const cpuLeader = hostProcesses.topCpu?.[0];\n  const memoryLeader = hostProcesses.topMemory?.[0];\n  hostProcessStatus = '🟢 수집중';\n  if (cpuLeader) hostProcessStatus += ` / CPU ${cpuLeader.name} ${cpuLeader.cores} core`;\n  if (memoryLeader) hostProcessStatus += ` / MEM ${memoryLeader.name} ${memoryLeader.mib} MiB`;\n}\n\nconst docker = health.docker || {};\nlet dockerStatus = '⚪ 확인불가';\nif (docker.status === 'observed') {\n  const restartAlertCount = docker.highRestartContainers?.length || 0;\n  const icon = restartAlertCount ? '🟡' : '🟢';\n  dockerStatus = `${icon} ${docker.runningCount || 0}개 실행 관측`;\n  if (restartAlertCount) dockerStatus += ` / 재시작 5회 이상 ${restartAlertCount}개`;\n}\nconst countLabel = synthData.totalErrorLogs >= 1000\n  ? `${synthData.totalErrorLogs}건 이상 (Loki 조회 상한)`\n  : `${synthData.totalErrorLogs || 0}건`;\n\nconst telegramMessage = `🌅 [DGST] 일일 정기 시스템 & SRE 모닝 브리핑 (08:00 KST)\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n📡 데이터 소스: Grafana/Loki + Prometheus 전체 exporter + Uptime Kuma\n🖥️ Host: ${hostStatus}\n🛡️ AppArmor: ${appArmorStatus}\n📜 Journal 오류: ${journalStatus}\n🐘 PostgreSQL: ${postgresStatus}\n🪣 MinIO: ${minioStatus}\n💥 OOM/throttling: ${containerResourceStatus}\n🦅 Falco: ${falcoStatus}\n🚫 Fail2ban: ${fail2banStatus}\n💾 백업 PG/MinIO: ${backupStatus}\n🔄 업데이트·재기동: ${updateStatus}\n📦 npm audit: ${npmStatus}\n📡 서비스 가용성: ${uptimeKumaStatus}\n⚡ 호스트 프로세스: ${hostProcessStatus}\n🐳 Docker 상태: ${dockerStatus}\n🚨 Loki 매칭 로그: ${countLabel} (FATAL ${synthData.fatalCount || 0}건 / 5xx ${synthData.serverErrorCount || 0}건)\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n🤖 Hermes (agy) 심층 SRE 진단 보고서\n\n${plainAnalysisText}`;\n\nconst maxChunkLength = 3000;\nfunction splitMessage(message, maxLength) {\n  const chunks = [];\n  let remaining = message;\n  while (remaining.length > maxLength) {\n    let cut = remaining.lastIndexOf('\\\\n', maxLength);\n    if (cut < Math.floor(maxLength * 0.6)) cut = maxLength;\n    chunks.push(remaining.slice(0, cut).trimEnd());\n    remaining = remaining.slice(cut).trimStart();\n  }\n  if (remaining) chunks.push(remaining);\n  return chunks.length ? chunks : [''];\n}\n\nfunction escapeTelegramMarkdownV2(value) {\n  const special = new Set('\\\\_*[]()~>#+-=|{}.!'.split(''));\n  special.add(String.fromCharCode(96));\n  return [...String(value)].map((char) => special.has(char) ? '\\\\' + char : char).join('');\n}\n\nconst chunks = splitMessage(telegramMessage, maxChunkLength);\nreturn chunks.map((text, index) => ({\n  json: {\n    chat_id: '-1003722058680',\n    message_thread_id: 4,\n    text: escapeTelegramMarkdownV2(`${text}\\\\n\\\\n[${index + 1}/${chunks.length}]`),\n    disable_web_page_preview: true,\n  },\n}));",
+          "mode": "runOnceForAllItems",
+          "language": "javaScript"
+        },
+        "id": "format-telegram",
+        "name": "Format Telegram Morning Briefing",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1344,
+          304
+        ]
       },
-      "id": "synthesize-data",
-      "name": "Synthesize Health, Security & Error Data",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [900, 300]
-    },
-    {
-      "parameters": {
-        "url": "http://hermes-analysis:8642/v1/chat/completions",
-        "method": "POST",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
-        "sendBody": true,
-        "contentType": "json",
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Synthesize Health, Security & Error Data').first().json.hermesRequest) }}",
-        "options": {
-          "timeout": 90000,
-          "response": {
-            "response": {
-              "responseFormat": "json"
-            }
+      {
+        "parameters": {
+          "chatId": "={{ $json.chat_id }}",
+          "text": "={{ $json.text }}",
+          "additionalFields": {
+            "appendAttribution": false,
+            "disable_web_page_preview": true,
+            "message_thread_id": 4,
+            "parse_mode": "MarkdownV2"
+          },
+          "resource": "message",
+          "operation": "sendMessage"
+        },
+        "id": "send-telegram",
+        "name": "Send Telegram Morning Briefing",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1568,
+          304
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "webhookId": "fb841e43-909f-4973-aca0-8d9eed8b3115",
+        "credentials": {
+          "telegramApi": {
+            "id": "1Ox1oP032CIrpFwh",
+            "name": "Telegram account"
           }
         }
       },
-      "id": "analyze-with-hermes",
-      "name": "Assess System & Security with Hermes (agy)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1120, 300],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000,
-      "credentials": {
-        "httpBearerAuth": {
-          "id": "CCI3dzADdFL7S6xu",
-          "name": "Hermes Bearer Auth account"
-        }
+      {
+        "parameters": {
+          "content": "### 🌅 DGST 일일 정기 시스템 & SRE 모닝 브리핑 (08:00 KST)\n매일 아침 08:00 KST에 전체 시스템 상태를 종합 진단합니다:\n1. 🛡️ Falco 런타임 보안 이벤트 & Fail2ban 공격 차단 통계\n2. 🖥️ OS 시스템 & 커널 에러 로그 (journald, dmesg, systemd)\n3. 💾 PostgreSQL / MinIO 백업 상태 점검\n4. 🔄 서버 OS 업데이트 & 재기동 이력/필요 여부\n5. 📦 DGST npm audit 보안 취약점 및 패키지 업데이트 점검\n6. 🐳 Docker 컨테이너 상태 점검\n7. ⚡ 고부하 / 리소스 과점유 프로세스 분석 및 agy 진단 권고\n8. 🚨 직전 24시간 전체 인프라/서비스 Loki 에러 로그 분석",
+          "height": 290,
+          "width": 520,
+          "color": 5
+        },
+        "id": "note-overview",
+        "name": "Workflow overview",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          464,
+          -80
+        ]
+      },
+      {
+        "id": "fetch-cadvisor-inventory",
+        "name": "Fetch cAdvisor container inventory",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          880,
+          304
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "http://100.74.208.69:9091/api/v1/query",
+          "authentication": "none",
+          "sendQuery": true,
+          "specifyQuery": "keypair",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 15000
+          },
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "query",
+                "value": "label_replace(up{job=\"cadvisor\"}, \"dgst_metric\", \"cadvisor_up\", \"__name__\", \".*\") or label_replace(max by (name, image, container_label_com_docker_compose_project, container_label_com_docker_compose_service, container_label_restartcount) (container_last_seen{name!=\"\"}), \"dgst_metric\", \"inventory\", \"__name__\", \".*\")"
+              }
+            ]
+          }
+        },
+        "notes": "Prometheus에서 cAdvisor up 상태와 현재 관측 중인 실행 컨테이너 목록·재시작 라벨을 조회합니다.",
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "executeOnce": true
+      },
+      {
+        "id": "fetch-cadvisor-cpu",
+        "name": "Fetch cAdvisor CPU usage",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1080,
+          304
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "http://100.74.208.69:9091/api/v1/query",
+          "authentication": "none",
+          "sendQuery": true,
+          "specifyQuery": "keypair",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 15000
+          },
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "query",
+                "value": "topk(10, sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[5m])))"
+              }
+            ]
+          }
+        },
+        "notes": "cAdvisor 5분 CPU 사용률 상위 10개 컨테이너를 조회합니다.",
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "executeOnce": true
+      },
+      {
+        "id": "fetch-cadvisor-memory",
+        "name": "Fetch cAdvisor memory usage",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1280,
+          304
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "http://100.74.208.69:9091/api/v1/query",
+          "authentication": "none",
+          "sendQuery": true,
+          "specifyQuery": "keypair",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 15000
+          },
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "query",
+                "value": "topk(10, sum by (name) (container_memory_working_set_bytes{name!=\"\"}))"
+              }
+            ]
+          }
+        },
+        "notes": "cAdvisor working set 메모리 상위 10개 컨테이너를 조회합니다.",
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "executeOnce": true
+      },
+      {
+        "id": "fetch-uptime-kuma-metrics",
+        "name": "Fetch Uptime Kuma monitor metrics",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1480,
+          304
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "http://uptime-kuma:3001/metrics",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpBasicAuth",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "text",
+                "outputPropertyName": "metrics"
+              }
+            },
+            "timeout": 15000
+          }
+        },
+        "notes": "Uptime Kuma /metrics를 API 키 기반 Basic Auth로 조회해 현재 모니터 상태·응답시간·인증서 상태를 수집합니다.",
+        "credentials": {
+          "httpBasicAuth": {
+            "id": "H7Jc9OyUHEo2pHlU",
+            "name": "Uptime Kuma Basic Auth"
+          }
+        },
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "executeOnce": true
+      },
+      {
+        "id": "fetch-host-process-cpu",
+        "name": "Fetch host process CPU usage",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1480,
+          304
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "http://100.74.208.69:9091/api/v1/query",
+          "authentication": "none",
+          "sendQuery": true,
+          "specifyQuery": "keypair",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 15000
+          },
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "query",
+                "value": "label_replace(up{job=\"process-exporter\"}, \"dgst_metric\", \"process_exporter_up\", \"__name__\", \".*\") or label_replace(topk(10, sum by (groupname) (rate(namedprocess_namegroup_cpu_seconds_total[5m]))), \"dgst_metric\", \"cpu\", \"__name__\", \".*\")"
+              }
+            ]
+          }
+        },
+        "notes": "Prometheus process-exporter에서 호스트 실행명별 5분 CPU 사용량 상위 10개와 exporter up 상태를 조회합니다.",
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "executeOnce": true
+      },
+      {
+        "id": "fetch-host-process-memory",
+        "name": "Fetch host process memory usage",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1680,
+          304
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "http://100.74.208.69:9091/api/v1/query",
+          "authentication": "none",
+          "sendQuery": true,
+          "specifyQuery": "keypair",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 15000
+          },
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "query",
+                "value": "topk(10, sum by (groupname) (namedprocess_namegroup_memory_bytes{memtype=\"resident\"}))"
+              }
+            ]
+          }
+        },
+        "notes": "Prometheus process-exporter에서 호스트 실행명별 resident memory 상위 10개를 조회합니다.",
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "executeOnce": true
+      },
+      {
+        "id": "fetch-infra-prometheus",
+        "name": "Fetch host and infrastructure metrics",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1880,
+          304
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "http://100.74.208.69:9091/api/v1/query",
+          "authentication": "none",
+          "sendQuery": true,
+          "specifyQuery": "keypair",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 30000
+          },
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "query",
+                "value": "label_replace(up{job=\"node-exporter\"}, \"dgst_metric\", \"host_up\", \"__name__\", \".*\") or label_replace(time() - node_boot_time_seconds, \"dgst_metric\", \"host_uptime_seconds\", \"__name__\", \".*\") or label_replace(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes), \"dgst_metric\", \"host_memory_used_pct\", \"__name__\", \".*\") or label_replace(node_load1, \"dgst_metric\", \"host_load1\", \"__name__\", \".*\") or label_replace(100 * (1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs\"}), \"dgst_metric\", \"host_fs_used_pct\", \"__name__\", \".*\") or label_replace(up{job=\"postgres\"}, \"dgst_metric\", \"postgres_up\", \"__name__\", \".*\") or label_replace(pg_exporter_last_scrape_error, \"dgst_metric\", \"postgres_scrape_error\", \"__name__\", \".*\") or label_replace(pg_replication_lag_seconds, \"dgst_metric\", \"postgres_replication_lag_seconds\", \"__name__\", \".*\") or label_replace(up{job=\"minio\"}, \"dgst_metric\", \"minio_up\", \"__name__\", \".*\") or label_replace(minio_cluster_health_nodes_online_count, \"dgst_metric\", \"minio_nodes_online\", \"__name__\", \".*\") or label_replace(minio_cluster_health_drives_count, \"dgst_metric\", \"minio_drives_total\", \"__name__\", \".*\") or label_replace(minio_cluster_health_drives_online_count, \"dgst_metric\", \"minio_drives_online\", \"__name__\", \".*\") or label_replace(minio_cluster_erasure_set_read_health, \"dgst_metric\", \"minio_read_health\", \"__name__\", \".*\") or label_replace(minio_cluster_erasure_set_write_health, \"dgst_metric\", \"minio_write_health\", \"__name__\", \".*\") or label_replace(increase(node_vmstat_oom_kill[24h]), \"dgst_metric\", \"host_oom_kills_24h\", \"__name__\", \".*\") or label_replace(sum by (name) (increase(container_oom_events_total{name!=\"\"}[24h])) > 0, \"dgst_metric\", \"container_oom_24h\", \"__name__\", \".*\") or label_replace((sum by (name) (rate(container_cpu_cfs_throttled_periods_total{name!=\"\"}[5m])) / sum by (name) (rate(container_cpu_cfs_periods_total{name!=\"\"}[5m]))) > 0, \"dgst_metric\", \"container_throttle_ratio\", \"__name__\", \".*\") or label_replace(up{job=\"falco\"}, \"dgst_metric\", \"falco_up\", \"__name__\", \".*\") or label_replace(up{job=\"falcosidekick\"}, \"dgst_metric\", \"falcosidekick_up\", \"__name__\", \".*\") or label_replace(sum by (priority) (increase(falcosecurity_falcosidekick_falco_events_total[24h])), \"dgst_metric\", \"falco_events_24h\", \"__name__\", \".*\") or label_replace(sum(increase(falcosecurity_scap_n_drops_total[24h])), \"dgst_metric\", \"falco_capture_drops_24h\", \"__name__\", \".*\") or label_replace(sum(increase(falcosecurity_falco_outputs_queue_num_drops_total[24h])), \"dgst_metric\", \"falco_output_drops_24h\", \"__name__\", \".*\") or label_replace(count(count by (cpu) (node_cpu_seconds_total)), \"dgst_metric\", \"host_cpu_count\", \"__name__\", \".*\") or label_replace(dgst_backup_status{exported_job=~\"postgres|minio\"}, \"dgst_metric\", \"backup_status\", \"__name__\", \".*\") or label_replace(time() - dgst_backup_last_success_timestamp{exported_job=~\"postgres|minio\"}, \"dgst_metric\", \"backup_age_seconds\", \"__name__\", \".*\") or label_replace(dgst_backup_duration_seconds{exported_job=~\"postgres|minio\"}, \"dgst_metric\", \"backup_duration_seconds\", \"__name__\", \".*\") or label_replace(dgst_backup_size_bytes{exported_job=~\"postgres|minio\"}, \"dgst_metric\", \"backup_size_bytes\", \"__name__\", \".*\")"
+              }
+            ]
+          }
+        },
+        "notes": "Prometheus에서 Host, PostgreSQL, MinIO, OOM/throttling, Falco 상태를 한 번에 조회합니다.",
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "executeOnce": true
+      },
+      {
+        "id": "fetch-infra-security-loki",
+        "name": "Fetch AppArmor and Fail2ban metrics",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          2080,
+          304
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "http://100.74.208.69:3100/loki/api/v1/query",
+          "authentication": "none",
+          "sendQuery": true,
+          "specifyQuery": "keypair",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          },
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "query",
+                "value": "sum by (dgst_metric) (count_over_time({job=\"varlogs\"} |= `apparmor=\"DENIED\"` | label_format dgst_metric=\"apparmor_denied\" [24h])) or sum by (dgst_metric) (count_over_time({job=\"varlogs\"} |= `apparmor=\"AUDIT\"` |= \"userns_create\" | label_format dgst_metric=\"apparmor_userns_audit\" [24h])) or sum by (dgst_metric, action, jail) (count_over_time({job=\"fail2ban-geoip\"} | label_format dgst_metric=\"fail2ban_event\" [24h])) or sum by (dgst_metric, priority, unit, syslog_identifier) (count_over_time({job=\"systemd-journal\"} | label_format dgst_metric=\"journal_event\" [24h]))"
+              }
+            ]
+          }
+        },
+        "notes": "Loki에서 최근 24시간 AppArmor DENIED/userns AUDIT와 Fail2ban Ban/Unban을 집계합니다.",
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "executeOnce": true
+      },
+      {
+        "id": "fetch-journal-errors",
+        "name": "Fetch journal error samples",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          2280,
+          304
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "http://100.74.208.69:3100/loki/api/v1/query_range",
+          "authentication": "none",
+          "sendQuery": true,
+          "specifyQuery": "keypair",
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "query",
+                "value": "{job=\"systemd-journal\"}"
+              },
+              {
+                "name": "start",
+                "value": "={{ $now.minus({ hours: 24 }).toMillis() * 1000000 }}"
+              },
+              {
+                "name": "end",
+                "value": "={{ $now.toMillis() * 1000000 }}"
+              },
+              {
+                "name": "limit",
+                "value": "100"
+              },
+              {
+                "name": "direction",
+                "value": "BACKWARD"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 30000
+          }
+        },
+        "notes": "Alloy가 Loki로 수집한 최근 24시간 systemd journal error 원문을 최대 100건 조회합니다.",
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "executeOnce": true
+      }
+    ],
+    "connections": {
+      "Start daily analysis at 08:00 KST": {
+        "main": [
+          [
+            {
+              "node": "Host status file (optional; Grafana/Loki fallback)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "On-demand Webhook Trigger": {
+        "main": [
+          [
+            {
+              "node": "Host status file (optional; Grafana/Loki fallback)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Manual Test Trigger": {
+        "main": [
+          [
+            {
+              "node": "Host status file (optional; Grafana/Loki fallback)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Synthesize Health, Security & Error Data": {
+        "main": [
+          [
+            {
+              "node": "Assess System & Security with Hermes (agy)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Assess System & Security with Hermes (agy)": {
+        "main": [
+          [
+            {
+              "node": "Format Telegram Morning Briefing",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Telegram Morning Briefing": {
+        "main": [
+          [
+            {
+              "node": "Send Telegram Morning Briefing",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Host status file (optional; Grafana/Loki fallback)": {
+        "main": [
+          [
+            {
+              "node": "Fetch DGST warn/error logs from Loki",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch DGST warn/error logs from Loki": {
+        "main": [
+          [
+            {
+              "node": "Fetch cAdvisor container inventory",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch cAdvisor container inventory": {
+        "main": [
+          [
+            {
+              "node": "Fetch cAdvisor CPU usage",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch cAdvisor CPU usage": {
+        "main": [
+          [
+            {
+              "node": "Fetch cAdvisor memory usage",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch Uptime Kuma monitor metrics": {
+        "main": [
+          [
+            {
+              "node": "Synthesize Health, Security & Error Data",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch cAdvisor memory usage": {
+        "main": [
+          [
+            {
+              "node": "Fetch host process CPU usage",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch host process CPU usage": {
+        "main": [
+          [
+            {
+              "node": "Fetch host process memory usage",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch host process memory usage": {
+        "main": [
+          [
+            {
+              "node": "Fetch host and infrastructure metrics",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch host and infrastructure metrics": {
+        "main": [
+          [
+            {
+              "node": "Fetch AppArmor and Fail2ban metrics",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch AppArmor and Fail2ban metrics": {
+        "main": [
+          [
+            {
+              "node": "Fetch journal error samples",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch journal error samples": {
+        "main": [
+          [
+            {
+              "node": "Fetch Uptime Kuma monitor metrics",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
       }
     },
-    {
-      "parameters": {
-        "jsCode": "const hermesResp = $input.first()?.json || {};\nconst synthData = $('Synthesize Health, Security & Error Data').first()?.json || {};\nconst health = synthData.healthStatus || {};\nconst security = health.security || {};\n\nlet analysisText = 'Hermes 분석 결과를 생성하지 못했습니다.';\ntry {\n  if (hermesResp.choices && hermesResp.choices[0] && hermesResp.choices[0].message) {\n    analysisText = hermesResp.choices[0].message.content;\n  }\n} catch (e) {\n  analysisText = `분석 결과 파싱 오류: ${e.message}`;\n}\n\n// HTML 이스케이프 함수\nfunction esc(str) {\n  return String(str ?? '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;');\n}\n\n// 간단 요약 헤더\nconst falcoCritCount = security.falco?.by_priority?.Critical || 0;\nconst falcoStatus = falcoCritCount > 0 ? `⚠️ Critical ${falcoCritCount}건` : '🟢 정상';\nconst fail2banNewBans = security.fail2ban?.new_bans_24h || 0;\nconst fail2banStatus = `신규 차단 ${fail2banNewBans}건 (누적/복원 ${security.fail2ban?.restore_bans || 0}건)`;\n\nconst pgStatus = health.backups?.postgres?.status === 'OK' ? '🟢 정상' : '🔴 점검필요';\nconst minioStatus = health.backups?.minio?.status === 'OK' ? '🟢 정상' : '🔴 점검필요';\nconst rebootStatus = health.server_updates?.reboot_required ? '⚠️ 재부팅 필요' : '🟢 정상 (가동: ' + (health.server_updates?.uptime || 'N/A') + ')';\nconst systemErrCount = (health.system_errors?.journal_errors_sample?.length || 0);\nconst systemStatus = systemErrCount === 0 ? '🟢 정상' : `⚠️ 경보/에러 ${systemErrCount}건`;\nconst npmAuditStatus = (health.npm_audit?.total_vulnerabilities || 0) > 0 ? `⚠️ 취약점 ${health.npm_audit.total_vulnerabilities}건` : '🟢 취약점 없음';\nconst dockerStatus = `${health.docker?.running_count || 0}/${health.docker?.total_containers || 0}대 실행중` + ((health.docker?.issues_count || 0) > 0 ? ` (비정상 ${health.docker.issues_count})` : '');\n\nconst telegramMessage = `🌅 <b>[DGST] 일일 정기 시스템 &amp; SRE 모닝 브리핑 (08:00 KST)</b>\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n🛡️ <b>Falco 보안:</b> ${falcoStatus}\n🚫 <b>Fail2ban 차단:</b> ${fail2banStatus}\n🖥️ <b>시스템 OS 로그:</b> ${systemStatus}\n💾 <b>백업 상태:</b> PG: ${pgStatus} | MinIO: ${minioStatus}\n🔄 <b>서버/재기동:</b> ${rebootStatus}\n📦 <b>npm audit:</b> ${npmAuditStatus}\n🐳 <b>Docker:</b> ${dockerStatus}\n🚨 <b>24h 전체 에러로그:</b> ${synthData.totalErrorLogs || 0}건 (FATAL: ${synthData.fatalCount || 0})\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n<b>🤖 Hermes (agy) 심층 SRE 진단 보고서</b>\n\n${esc(analysisText)}`;\n\nreturn [{\n  json: {\n    chat_id: \"-1003722058680\",\n    message_thread_id: 20,\n    text: telegramMessage,\n    parse_mode: \"HTML\",\n    disable_web_page_preview: true\n  }\n}];"
-      },
-      "id": "format-telegram",
-      "name": "Format Telegram Morning Briefing",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1340, 300]
+    "settings": {
+      "timezone": "Asia/Seoul",
+      "binaryMode": "separate",
+      "availableInMCP": true,
+      "executionOrder": "v1",
+      "errorWorkflow": "FNs1N8Vewx6H3GER"
     },
-    {
-      "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
-        "chatId": "={{ $json.chat_id }}",
-        "text": "={{ $json.text }}",
-        "replyMarkup": "none",
-        "additionalFields": {
-          "appendAttribution": false,
-          "disable_web_page_preview": true,
-          "parse_mode": "HTML",
-          "message_thread_id": "={{ $json.message_thread_id }}"
-        }
+    "staticData": null,
+    "meta": {
+      "aiBuilderAssisted": true,
+      "builderVariant": "mcp"
+    },
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "6a9413b8-8678-4863-b9e5-21e8d6b32208",
+    "activeVersionId": "6a9413b8-8678-4863-b9e5-21e8d6b32208",
+    "versionCounter": 22,
+    "triggerCount": 2,
+    "sourceWorkflowId": null,
+    "tags": [
+      {
+        "updatedAt": "2026-08-14T13:44:16.030Z",
+        "createdAt": "2026-08-14T13:44:16.030Z",
+        "id": "0NY0BOmekGo7VVCM",
+        "name": "DGST"
       },
-      "id": "send-telegram",
-      "name": "Send Telegram Morning Briefing",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [1560, 300],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000,
-      "credentials": {
-        "telegramApi": {
-          "id": "1Ox1oP032CIrpFwh",
-          "name": "Telegram account"
+      {
+        "updatedAt": "2026-08-14T13:44:16.030Z",
+        "createdAt": "2026-08-14T13:44:16.030Z",
+        "id": "peb04PhcPUFWAPUN",
+        "name": "Monitoring"
+      },
+      {
+        "updatedAt": "2026-08-14T13:44:16.030Z",
+        "createdAt": "2026-08-14T13:44:16.030Z",
+        "id": "OrQrPw1Gr3HURN6M",
+        "name": "Hermes"
+      }
+    ],
+    "shared": [
+      {
+        "updatedAt": "2026-08-19T23:52:23.326Z",
+        "createdAt": "2026-08-19T23:52:23.326Z",
+        "role": "workflow:owner",
+        "workflowId": "dgst-daily-morning-briefing",
+        "projectId": "YNUiWwcSPiect3LE",
+        "project": {
+          "updatedAt": "2026-08-12T16:53:46.967Z",
+          "createdAt": "2026-08-12T02:29:38.833Z",
+          "id": "YNUiWwcSPiect3LE",
+          "name": "hunchul choi <waitandpreparation@gmail.com>",
+          "type": "personal",
+          "icon": null,
+          "description": null,
+          "customTelemetryTags": [],
+          "creatorId": "a1a0a134-efa3-46fc-8e16-0fb91365b59c"
         }
       }
-    },
-    {
-      "parameters": {
-        "content": "### 🌅 DGST 일일 정기 시스템 & SRE 모닝 브리핑 (08:00 KST)\n매일 아침 08:00 KST에 전체 시스템 상태를 종합 진단합니다:\n1. 🛡️ Falco 런타임 보안 이벤트 & Fail2ban 공격 차단 통계\n2. 🖥️ OS 시스템 & 커널 에러 로그 (journald, dmesg, systemd)\n3. 💾 PostgreSQL / MinIO 백업 상태 점검\n4. 🔄 서버 OS 업데이트 & 재기동 이력/필요 여부\n5. 📦 DGST npm audit 보안 취약점 및 패키지 업데이트 점검\n6. 🐳 Docker 컨테이너 상태 점검\n7. ⚡ 고부하 / 리소스 과점유 프로세스 분석 및 agy 진단 권고\n8. 🚨 직전 24시간 전체 인프라/서비스 Loki 에러 로그 분석",
-        "height": 290,
-        "width": 520,
-        "color": 5
-      },
-      "id": "note-overview",
-      "name": "Workflow overview",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [220, -20]
+    ],
+    "versionMetadata": {
+      "name": "Grafana backup metrics",
+      "description": "Use Prometheus backup status, age, duration, and size metrics for PostgreSQL and MinIO briefing health."
     }
-  ],
-  "connections": {
-    "Start daily analysis at 08:00 KST": {
-      "main": [
-        [
-          {
-            "node": "Read System Health Status",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "On-demand Webhook Trigger": {
-      "main": [
-        [
-          {
-            "node": "Read System Health Status",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Manual Test Trigger": {
-      "main": [
-        [
-          {
-            "node": "Read System Health Status",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read System Health Status": {
-      "main": [
-        [
-          {
-            "node": "Fetch previous 24h error logs from Loki (All Services)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Fetch previous 24h error logs from Loki (All Services)": {
-      "main": [
-        [
-          {
-            "node": "Synthesize Health, Security & Error Data",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Synthesize Health, Security & Error Data": {
-      "main": [
-        [
-          {
-            "node": "Assess System & Security with Hermes (agy)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Assess System & Security with Hermes (agy)": {
-      "main": [
-        [
-          {
-            "node": "Format Telegram Morning Briefing",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Format Telegram Morning Briefing": {
-      "main": [
-        [
-          {
-            "node": "Send Telegram Morning Briefing",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
-  },
-  "settings": {
-    "executionOrder": "v1",
-    "timezone": "Asia/Seoul",
-    "availableInMCP": true
-  },
-  "tags": [
-    {
-      "id": "0NY0BOmekGo7VVCM",
-      "name": "DGST"
-    },
-    {
-      "id": "peb04PhcPUFWAPUN",
-      "name": "Monitoring"
-    },
-    {
-      "id": "OrQrPw1Gr3HURN6M",
-      "name": "Hermes"
-    }
-  ],
-  "active": true
-}
+  }
+]
