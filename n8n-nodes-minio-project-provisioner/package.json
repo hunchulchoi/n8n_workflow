@@ -1,0 +1,24 @@
+{
+  "name": "n8n-nodes-minio-project-provisioner",
+  "version": "0.1.0",
+  "description": "Provision a MinIO bucket and bucket-scoped service account",
+  "license": "MIT",
+  "keywords": [
+    "n8n-community-node-package"
+  ],
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/MinioAdminApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/MinioProjectProvisioner/MinioProjectProvisioner.node.js"
+    ]
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}
