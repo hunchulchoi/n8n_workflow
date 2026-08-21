@@ -1,0 +1,14 @@
+[Unit]
+Description=DGST host status snapshot for n8n
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/lib/dgst/collect_daily_status.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/mnt/dgst/volume/xfs_data/n8n/local_files
+UMask=0022

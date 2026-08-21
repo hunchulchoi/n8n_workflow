@@ -1,0 +1,10 @@
+[Unit]
+Description=Run DGST host status collector before morning briefing
+
+[Timer]
+OnCalendar=*-*-* 07:55:00
+Persistent=true
+Unit=dgst-host-status-collector.service
+
+[Install]
+WantedBy=timers.target
