@@ -49,11 +49,16 @@ def processes(sort_key: str) -> list[dict]:
     if exit_code != 0:
         return [{"error": error[:300] or "ps failed"}]
     rows = []
-    for line in output.splitlines()[:MAX_PROCESSES]:
+    collector_pid = os.getpid()
+    for line in output.splitlines():
         fields = line.split(None, 6)
         if len(fields) == 7:
             pid, ppid, user, comm, cpu_pct, mem_pct, args = fields
+            if int(pid) == collector_pid or comm == "ps":
+                continue
             rows.append({"pid": int(pid), "ppid": int(ppid), "user": user, "comm": comm, "cpu_pct": float(cpu_pct), "mem_pct": float(mem_pct), "args": redact(args)})
+            if len(rows) >= MAX_PROCESSES:
+                break
     return rows
 
 
