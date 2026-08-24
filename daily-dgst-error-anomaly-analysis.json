@@ -618,9 +618,7 @@
       ],
       "parameters": {
         "method": "GET",
-        "url": "http://portainer:9000/api/endpoints/1/docker/containers/json?all=true",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
+        "url": "http://n8n-docker-socket-proxy:2375/containers/json?all=true",
         "options": {
           "response": {
             "response": {
@@ -630,13 +628,10 @@
           "timeout": 15000
         }
       },
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "BjB6hptr3a94bSra",
-          "name": "Portainer Header Auth account"
-        }
-      },
-      "notes": "Portainer Docker API all=true로 실행·중지·종료 컨테이너 전체 목록과 상태를 수집합니다."
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "n8n 전용 read-only Docker socket proxy에서 all=true 전체 목록을 수집합니다. Portainer endpoint ID와 인증에 의존하지 않습니다."
     },
     {
       "id": "extract-host-status-json",
