@@ -39,9 +39,21 @@
 
 ---
 
+## 💼 2. 13:05 개발·AI 채용 알림 (제주 / 재택)
+
+[`dev-ai-job-alert.json`](dev-ai-job-alert.json)은 **매일 13:05 KST**에 잡코리아·사람인 공개 검색 결과를 조회해, 개발/AI 직무 중 **제주 근무** 또는 **재택·원격** 공고를 골라 Telegram `hire` 토픽(thread 1979)으로 보냅니다.
+- 검색어: `개발자 제주`, `AI 제주`, `개발자 재택`, `AI 재택`, `원격근무 개발자` (사이트별 1페이지)
+- 이미 보낸 공고는 workflow static data에 60일 보관해 다시 보내지 않음, 두 사이트 중복 공고는 하나로 합침
+- 새 공고가 없으면 발송 안 함, 사이트 결과가 0건이면(구조 변경·차단) 경고 발송
+- 수동 실행: `POST /webhook/dev-ai-job-alert`
+- 고용24(워크넷)는 OpenAPI 인증키 발급 후 추가 예정
+
+---
+
 ## 📂 파일 구성
 
 - [`daily-dgst-error-anomaly-analysis.json`](daily-dgst-error-anomaly-analysis.json): 아침 08:00 종합 시스템 점검 & SRE 모닝 브리핑 n8n 워크플로우
 - [`collect_daily_status.py`](collect_daily_status.py): 일일 백업, OS 업데이트, 시스템 에러, Falco/Fail2ban 보안, npm audit, Docker, 리소스 점유 프로세스를 수집하는 스크립트
+- [`dev-ai-job-alert.json`](dev-ai-job-alert.json): 13:05 개발·AI 채용 알림 (제주/재택) n8n 워크플로우
 - [`dgst-error-analysis.json`](dgst-error-analysis.json): 실시간 Grafana Webhook 연동 에러 분석 n8n 워크플로우
 - [`test-dgst-alert.sh`](test-dgst-alert.sh): Grafana Webhook 시뮬레이션 테스트 스크립트

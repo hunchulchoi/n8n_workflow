@@ -1,0 +1,248 @@
+{
+  "id": "dev-ai-job-alert",
+  "name": "Dev/AI Job Alert — Jeju & Remote (13:05 KST)",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "5 13 * * *"
+            }
+          ]
+        }
+      },
+      "id": "job-schedule",
+      "name": "Every day 13:05 KST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "job-manual",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dev-ai-job-alert",
+        "options": {
+          "responseData": "{\"status\":\"ok\",\"message\":\"Job alert triggered\"}"
+        }
+      },
+      "id": "job-webhook",
+      "name": "On-demand Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "dev-ai-job-alert"
+    },
+    {
+      "parameters": {
+        "jsCode": "const queries = ['개발자 제주', 'AI 제주', '개발자 재택', 'AI 재택', '원격근무 개발자'];\nconst items = [];\nfor (const q of queries) {\n  const e = encodeURIComponent(q);\n  items.push({ json: { site: 'jobkorea', query: q, url: `https://www.jobkorea.co.kr/Search/?stext=${e}&tabType=recruit` } });\n  items.push({ json: { site: 'saramin', query: q, url: `https://www.saramin.co.kr/zf_user/search/recruit?searchword=${e}&recruitPageCount=40&recruitSort=reg_dt` } });\n}\nreturn items;"
+      },
+      "id": "job-build",
+      "name": "Build job search requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "ko-KR,ko;q=0.9"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "html"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "job-fetch",
+      "name": "Fetch job search pages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ==== shared parser (embedded into n8n Code node) ====\nconst decode = (s) => String(s || '')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')\n  .replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&#x27;/g, \"'\").replace(/&nbsp;/g, ' ')\n  .replace(/\\s+/g, ' ').trim();\n\nfunction parseJobKorea(html) {\n  const jobs = [];\n  const cards = html.split('data-sentry-component=\"CardJob\"').slice(1);\n  for (const card of cards) {\n    const id = (card.match(/GI_Read\\/(\\d+)/) || [])[1];\n    if (!id) continue;\n    const title = decode((card.match(/data-sentry-component=\"Title\"[^>]*>([\\s\\S]*?)<\\/a>/) || [])[1]);\n    const company = decode((card.match(/<span class=\"truncate text-gray700 text-typo-b2-16\">([\\s\\S]*?)<\\/span>/) || [])[1]);\n    const chip = (emoji) => decode((card.match(new RegExp(`emoji--basicemoji-${emoji}[\\\\s\\\\S]*?<span class=\"truncate[^\"]*\">([\\\\s\\\\S]*?)</span>`)) || [])[1]);\n    jobs.push({\n      site: '잡코리아', id: `jk:${id}`, title, company,\n      location: chip('place2'), sector: chip('briefcase'), extra: '',\n      deadline: '', url: `https://www.jobkorea.co.kr/Recruit/GI_Read/${id}`,\n    });\n  }\n  return jobs;\n}\n\nfunction parseSaramin(html) {\n  const jobs = [];\n  const cards = html.split('class=\"item_recruit\"').slice(1);\n  for (const card of cards) {\n    const id = (card.match(/^\\s*value=\"(\\d+)\"/) || [])[1];\n    if (!id) continue;\n    jobs.push({\n      site: '사람인', id: `sr:${id}`,\n      title: decode((card.match(/class=\"job_tit\">[\\s\\S]*?title=\"([^\"]*)\"/) || [])[1]),\n      company: decode((card.match(/class=\"corp_name\">([\\s\\S]*?)<\\/strong>/) || [])[1]),\n      location: decode((card.match(/class=\"job_condition\">\\s*<span>([\\s\\S]*?)<\\/span>/) || [])[1]),\n      sector: decode((card.match(/class=\"job_sector\">([\\s\\S]*?)<span class=\"job_day\"/) || [])[1]),\n      extra: decode((card.match(/class=\"job_condition\">([\\s\\S]*?)<\\/div>/) || [])[1]),\n      deadline: decode((card.match(/class=\"date\">([\\s\\S]*?)<\\/span>/) || [])[1]),\n      url: `https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=${id}`,\n    });\n  }\n  return jobs;\n}\n\nconst DEV = /(개발자|개발팀|SW ?개발|소프트웨어|software|프로그래머|programmer|developer|engineer|엔지니어|백엔드|백앤드|프론트엔드|프런트엔드|풀스택|backend|back-end|frontend|front-end|full-?stack|웹 ?개발|앱 ?개발|서버 ?개발|게임 ?개발|시스템 ?개발|devops|SRE|데이터 ?(엔지니어|사이언|분석가)|머신러닝|딥러닝|인공지능|LLM|python|java|react|node\\.?js|iOS|안드로이드|android|퍼블리셔)/i;\nconst AI = /(?<![A-Za-z])(AI|ML)(?![A-Za-z])|인공지능|머신러닝|딥러닝|LLM|생성형/;\nconst NOT_DEV = /(사업개발|영업|상품개발|메뉴개발|식품|제과|제빵|조리|간호|요양|운전|생산직|물류|상담|텔레마케|부동산|보험설계|평가자|마케팅|마케터|디자이너|크리에이터|라벨러|라벨링|사무보조|강사|튜터|작가)/;\nconst REMOTE = /(재택|원격|리모트|remote|wfh|풀재택|work ?from ?home)/i;\nconst JEJU = /제주/;\n\nfunction classify(job) {\n  const role = `${job.title} ${job.sector}`;\n  const isDev = DEV.test(role) || AI.test(job.title);\n  if (!isDev || NOT_DEV.test(job.title)) return null;\n  const jeju = JEJU.test(job.location);\n  const remote = REMOTE.test(`${job.title} ${job.sector} ${job.extra}`);\n  if (!jeju && !remote) return null;\n  return { ...job, tags: [jeju && '제주', remote && '재택', AI.test(role) && 'AI'].filter(Boolean) };\n}\n\nconst requests = $('Build job search requests').all();\nconst responses = $input.all();\nconst found = new Map();\nconst parsedCount = { jobkorea: 0, saramin: 0 };\nconst failed = [];\n\nresponses.forEach((item, i) => {\n  const req = requests[i]?.json || {};\n  const html = String(item.json?.html || '');\n  if (!html || item.json?.error) { failed.push(`${req.site}:${req.query}`); return; }\n  const jobs = req.site === 'jobkorea' ? parseJobKorea(html) : parseSaramin(html);\n  parsedCount[req.site] += jobs.length;\n  for (const job of jobs) {\n    const c = classify(job);\n    if (c && !found.has(c.id)) found.set(c.id, c);\n  }\n});\n\n// 두 사이트에 동시에 올라온 같은 공고는 하나로 합침\nconst norm = (s) => String(s || '').replace(/\\(주\\)|㈜|주식회사|\\[[^\\]]*\\]|\\([^)]*\\)/g, '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();\nconst unique = new Map();\nfor (const job of found.values()) {\n  const key = `${norm(job.company)}|${norm(job.title).slice(0, 14)}`;\n  const prev = unique.get(key);\n  if (prev) { prev.alsoOn = job.site; prev.ids.push(job.id); }\n  else unique.set(key, { ...job, ids: [job.id] });\n}\n\n// 이미 알린 공고 제외 (워크플로우 static data, 60일 보관)\nconst store = $getWorkflowStaticData('global');\nstore.seen = store.seen || {};\nconst now = Date.now();\nfor (const [id, t] of Object.entries(store.seen)) if (now - t > 60 * 86400000) delete store.seen[id];\nconst fresh = [...unique.values()].filter((job) => !job.ids.some((id) => store.seen[id]));\nfor (const job of fresh) for (const id of job.ids) store.seen[id] = now;\n\nconst warnings = [];\nif (parsedCount.jobkorea === 0) warnings.push('⚠️ 잡코리아 결과 0건 — 페이지 구조 변경/차단 확인 필요');\nif (parsedCount.saramin === 0) warnings.push('⚠️ 사람인 결과 0건 — 페이지 구조 변경/차단 확인 필요');\nif (failed.length) warnings.push(`⚠️ 조회 실패 ${failed.length}건: ${failed.slice(0, 4).join(', ')}`);\n\nif (!fresh.length && !warnings.length) return [];\n\nconst esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst line = (job) => {\n  const meta = [job.company, job.location, job.deadline, job.site + (job.alsoOn ? '·' + job.alsoOn : '')].filter(Boolean).map(esc).join(' · ');\n  const tag = job.tags.includes('AI') ? ' 🤖' : '';\n  return `• <a href=\"${esc(job.url)}\">${esc(job.title)}</a>${tag}\\n   ${meta}`;\n};\nconst jeju = fresh.filter((j) => j.tags.includes('제주'));\nconst remote = fresh.filter((j) => !j.tags.includes('제주'));\nconst stamp = $now.setZone('Asia/Seoul').toFormat('MM/dd HH:mm');\nconst blocks = [`💼 <b>개발·AI 채용 알림</b> (${stamp}) — 새 공고 ${fresh.length}건`];\nif (jeju.length) blocks.push(`🏝 <b>제주 (${jeju.length})</b>\\n${jeju.map(line).join('\\n')}`);\nif (remote.length) blocks.push(`🏠 <b>재택·원격 (${remote.length})</b>\\n${remote.map(line).join('\\n')}`);\nif (warnings.length) blocks.push(warnings.map(esc).join('\\n'));\n\n// Telegram 4096자 제한: 블록 경계(줄 단위)에서 나눔\nconst chunks = [];\nlet cur = '';\nfor (const piece of blocks.join('\\n\\n').split('\\n')) {\n  if ((cur + '\\n' + piece).length > 3800 && cur) { chunks.push(cur); cur = piece; }\n  else cur = cur ? cur + '\\n' + piece : piece;\n}\nif (cur) chunks.push(cur);\nreturn chunks.map((text) => ({ json: { text } }));"
+      },
+      "id": "job-parse",
+      "name": "Filter new dev/AI postings (Jeju or remote)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "-1003722058680",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML",
+          "message_thread_id": 1979
+        }
+      },
+      "id": "job-send",
+      "name": "Send to Telegram hire topic",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "webhookId": "b6f1c2a4-7d3e-4f5a-9c8b-1e2d3f4a5b6c",
+      "credentials": {
+        "telegramApi": {
+          "id": "1Ox1oP032CIrpFwh",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "### 💼 개발·AI 채용 알림 (13:05 KST)\n잡코리아·사람인 공개 검색 결과에서 개발/AI 직무 중 **제주 근무** 또는 **재택·원격** 공고를 골라, 처음 보는 공고만 Telegram hire 토픽(1979)으로 보냅니다.\n- 이미 보낸 공고 ID는 workflow static data에 60일 보관 (수동 실행은 저장되지 않음)\n- 새 공고가 없으면 발송하지 않음, 사이트 결과가 0건이면 경고 발송\n- 고용24(워크넷)는 OpenAPI 키 발급 후 추가 예정",
+        "height": 220,
+        "width": 520,
+        "color": 5
+      },
+      "id": "job-note",
+      "name": "Workflow overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Every day 13:05 KST": {
+      "main": [
+        [
+          {
+            "node": "Build job search requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build job search requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On-demand Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build job search requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build job search requests": {
+      "main": [
+        [
+          {
+            "node": "Fetch job search pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch job search pages": {
+      "main": [
+        [
+          {
+            "node": "Filter new dev/AI postings (Jeju or remote)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter new dev/AI postings (Jeju or remote)": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram hire topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Seoul",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "staticData": null,
+  "tags": []
+}
