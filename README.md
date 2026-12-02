@@ -34,7 +34,8 @@
 
 ### ⚙️ 시스템 구성 및 스케줄
 - **07:58 KST (Cron)**: [`collect_daily_status.py`](collect_daily_status.py)가 실행되어 시스템 상태 및 보안 메트릭을 `/mnt/dgst/volume/xfs_data/n8n/local_files/daily_system_status.json`에 저장
-- **08:00 KST (n8n)**: `daily-dgst-error-anomaly-analysis.json` 워크플로우가 트리거되어 Loki 전체 로그와 시스템 상태를 결합 후 Hermes AI 분석을 거쳐 Telegram 전송
+- **08:00 KST (n8n)**: `daily-dgst-error-anomaly-analysis.json` 워크플로우가 트리거되어 Loki 전체 로그와 시스템 상태를 결합 후 Hermes AI 분석으로 브리핑 초안 작성
+- **발송 전 Hermes 검토**: 초안을 근거 데이터와 대조해 수치 오류·근거 없는 주장을 바로잡은 최종본을 Telegram 전송 (메시지 하단에 `🔎 Hermes 검토: 승인/수정 N건` 표시). 검토 실패 시 원본 초안을 `⚠️ Hermes 검토 실패` 표시와 함께 발송
 
 ---
 
