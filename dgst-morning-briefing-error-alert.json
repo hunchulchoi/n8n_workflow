@@ -1,0 +1,106 @@
+{
+  "updatedAt": "2026-08-20T03:36:52.935Z",
+  "createdAt": "2026-08-20T03:32:00.919Z",
+  "id": "FNs1N8Vewx6H3GER",
+  "name": "DGST Morning Briefing Error Telegram",
+  "description": "전용 Error Trigger로 모닝 브리핑 실패를 감지하고 실패 노드·실행 ID·오류를 Telegram으로 알립니다.",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "b1837708-aa8e-40a1-9439-450993c1312a",
+      "name": "Morning Briefing Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d7d4f0e9-81b5-468a-a00d-60d86bfd8b90",
+      "name": "Send Morning Briefing Failure Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "-1003722058680",
+        "text": "={{ \"🚨 <b>[DGST 모닝 브리핑 실패]</b>\\n\\n워크플로: \" + ($json.workflow?.name || \"unknown\") + \"\\n실패 노드: \" + ($json.execution?.lastNodeExecuted || \"unknown\") + \"\\n실행 ID: \" + ($json.execution?.id || \"unknown\") + \"\\n오류: \" + String($json.execution?.error?.description || $json.execution?.error?.message || $json.error?.message || \"unknown\").slice(0, 300).replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\") }}",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML",
+          "message_thread_id": 20
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1Ox1oP032CIrpFwh",
+          "name": "Telegram account"
+        }
+      },
+      "webhookId": "52ed3623-701a-4274-aeec-c979f5755ec4"
+    }
+  ],
+  "connections": {
+    "Morning Briefing Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send Morning Briefing Failure Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "staticData": null,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "pinData": null,
+  "versionId": "657a2c9b-e173-487a-8d38-1f702356c1ff",
+  "activeVersionId": "657a2c9b-e173-487a-8d38-1f702356c1ff",
+  "versionCounter": 3,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-08-20T03:32:00.919Z",
+      "createdAt": "2026-08-20T03:32:00.919Z",
+      "role": "workflow:owner",
+      "workflowId": "FNs1N8Vewx6H3GER",
+      "projectId": "YNUiWwcSPiect3LE",
+      "project": {
+        "updatedAt": "2026-08-12T16:53:46.967Z",
+        "createdAt": "2026-08-12T02:29:38.833Z",
+        "id": "YNUiWwcSPiect3LE",
+        "name": "hunchul choi <waitandpreparation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "a1a0a134-efa3-46fc-8e16-0fb91365b59c"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Use Telegram topic 20 for failures",
+    "description": "Send morning briefing failure alerts to Telegram topic 20."
+  }
+}
